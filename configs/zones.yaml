@@ -1,0 +1,11 @@
+# Safety zone polygon in pixel coordinates of the 1280x720 camera frame.
+# Edit from the UI ("Edit zone") or by hand.
+frame_size: [1280, 720]
+zones:
+- name: safety_zone
+  label: Vehicle danger zone
+  points:
+  - [380, 260]
+  - [900, 260]
+  - [1040, 719]
+  - [240, 719]

@@ -1,0 +1,1008 @@
+{
+ "version": "1.0",
+ "inputs": [
+  {
+   "type": "WorkflowImage",
+   "name": "image"
+  },
+  {
+   "type": "WorkflowParameter",
+   "name": "model_id",
+   "default_value": "onecam-v4/1"
+  },
+  {
+   "type": "WorkflowParameter",
+   "name": "confidence",
+   "default_value": 0.5
+  },
+  {
+   "type": "WorkflowParameter",
+   "name": "zone",
+   "default_value": [
+    [
+     640,
+     120
+    ],
+    [
+     1240,
+     120
+    ],
+    [
+     1240,
+     700
+    ],
+    [
+     640,
+     700
+    ]
+   ]
+  },
+  {
+   "type": "WorkflowParameter",
+   "name": "disable_events",
+   "default_value": true
+  },
+  {
+   "type": "WorkflowParameter",
+   "name": "camera_id",
+   "default_value": "onecam-cam1"
+  }
+ ],
+ "steps": [
+  {
+   "type": "roboflow_core/expression@v1",
+   "name": "continue_confidence",
+   "data": {
+    "c": "$inputs.confidence"
+   },
+   "switch": {
+    "type": "CasesDefinition",
+    "cases": [],
+    "default": {
+     "type": "DynamicCaseResult",
+     "parameter_name": "c",
+     "operations": [
+      {
+       "type": "Multiply",
+       "other": 0.4
+      }
+     ]
+    }
+   }
+  },
+  {
+   "type": "roboflow_core/expression@v1",
+   "name": "hand_confidence",
+   "data": {
+    "c": "$inputs.confidence"
+   },
+   "switch": {
+    "type": "CasesDefinition",
+    "cases": [],
+    "default": {
+     "type": "DynamicCaseResult",
+     "parameter_name": "c",
+     "operations": [
+      {
+       "type": "Multiply",
+       "other": 0.6
+      }
+     ]
+    }
+   }
+  },
+  {
+   "type": "roboflow_core/roboflow_object_detection_model@v2",
+   "name": "detector",
+   "images": "$inputs.image",
+   "model_id": "$inputs.model_id",
+   "confidence": "$steps.continue_confidence.output"
+  },
+  {
+   "type": "roboflow_core/detections_filter@v1",
+   "name": "people",
+   "predictions": "$steps.detector.predictions",
+   "operations": [
+    {
+     "type": "DetectionsFilter",
+     "filter_operation": {
+      "type": "StatementGroup",
+      "statements": [
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "class_name"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "in (Sequence)"
+        },
+        "right_operand": {
+         "type": "StaticOperand",
+         "value": [
+          "person"
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "type": "roboflow_core/detections_filter@v1",
+   "name": "barcode_boxes",
+   "predictions": "$steps.detector.predictions",
+   "operations": [
+    {
+     "type": "DetectionsFilter",
+     "filter_operation": {
+      "type": "StatementGroup",
+      "statements": [
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "class_name"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "in (Sequence)"
+        },
+        "right_operand": {
+         "type": "StaticOperand",
+         "value": [
+          "barcode"
+         ]
+        }
+       },
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "confidence"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "(Number) >="
+        },
+        "right_operand": {
+         "type": "DynamicOperand",
+         "operand_name": "operator_confidence"
+        }
+       }
+      ],
+      "operator": "and"
+     }
+    }
+   ],
+   "operations_parameters": {
+    "operator_confidence": "$inputs.confidence"
+   }
+  },
+  {
+   "type": "roboflow_core/detections_filter@v1",
+   "name": "hands",
+   "predictions": "$steps.detector.predictions",
+   "operations": [
+    {
+     "type": "DetectionsFilter",
+     "filter_operation": {
+      "type": "StatementGroup",
+      "statements": [
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "class_name"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "in (Sequence)"
+        },
+        "right_operand": {
+         "type": "StaticOperand",
+         "value": [
+          "clean_hand",
+          "dirty_hand"
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "type": "roboflow_core/detections_filter@v1",
+   "name": "dirty_hands",
+   "predictions": "$steps.hands.predictions",
+   "operations": [
+    {
+     "type": "DetectionsFilter",
+     "filter_operation": {
+      "type": "StatementGroup",
+      "statements": [
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "class_name"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "in (Sequence)"
+        },
+        "right_operand": {
+         "type": "StaticOperand",
+         "value": [
+          "dirty_hand"
+         ]
+        }
+       },
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "confidence"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "(Number) >="
+        },
+        "right_operand": {
+         "type": "DynamicOperand",
+         "operand_name": "hand_confidence"
+        }
+       }
+      ],
+      "operator": "and"
+     }
+    }
+   ],
+   "operations_parameters": {
+    "hand_confidence": "$steps.hand_confidence.output"
+   }
+  },
+  {
+   "type": "roboflow_core/detections_filter@v1",
+   "name": "clean_hands",
+   "predictions": "$steps.hands.predictions",
+   "operations": [
+    {
+     "type": "DetectionsFilter",
+     "filter_operation": {
+      "type": "StatementGroup",
+      "statements": [
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "class_name"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "in (Sequence)"
+        },
+        "right_operand": {
+         "type": "StaticOperand",
+         "value": [
+          "clean_hand"
+         ]
+        }
+       }
+      ],
+      "operator": "and"
+     }
+    }
+   ],
+   "operations_parameters": {}
+  },
+  {
+   "type": "roboflow_core/detections_difference@v1",
+   "name": "clean_only",
+   "reference_predictions": "$steps.dirty_hands.predictions",
+   "candidate_predictions": "$steps.clean_hands.predictions",
+   "spatial_weight": 1.0,
+   "class_mismatch_penalty": 0.0,
+   "reject_cost": 0.5
+  },
+  {
+   "type": "roboflow_core/detections_combine@v1",
+   "name": "hands_judged",
+   "prediction_one": "$steps.dirty_hands.predictions",
+   "prediction_two": "$steps.clean_only.new_detections"
+  },
+  {
+   "type": "roboflow_core/detections_filter@v1",
+   "name": "dirt",
+   "predictions": "$steps.detector.predictions",
+   "operations": [
+    {
+     "type": "DetectionsFilter",
+     "filter_operation": {
+      "type": "StatementGroup",
+      "statements": [
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "class_name"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "in (Sequence)"
+        },
+        "right_operand": {
+         "type": "StaticOperand",
+         "value": [
+          "dirt_mark"
+         ]
+        }
+       },
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "confidence"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "(Number) >="
+        },
+        "right_operand": {
+         "type": "DynamicOperand",
+         "operand_name": "operator_confidence"
+        }
+       }
+      ],
+      "operator": "and"
+     }
+    }
+   ],
+   "operations_parameters": {
+    "operator_confidence": "$inputs.confidence"
+   }
+  },
+  {
+   "type": "roboflow_core/trackers_bytetrack@v1",
+   "name": "tracker",
+   "image": "$inputs.image",
+   "detections": "$steps.people.predictions",
+   "track_activation_threshold": "$inputs.confidence",
+   "high_conf_det_threshold": "$inputs.confidence",
+   "minimum_iou_threshold": 0.1,
+   "minimum_consecutive_frames": 1,
+   "lost_track_buffer": 30
+  },
+  {
+   "type": "roboflow_core/stabilize_detections@v2",
+   "name": "people_stable",
+   "image": "$inputs.image",
+   "detections": "$steps.tracker.tracked_detections",
+   "smoothing_window_size": 3,
+   "bbox_smoothing_coefficient": 0.8
+  },
+  {
+   "type": "roboflow_core/trackers_bytetrack@v1",
+   "name": "hand_tracker",
+   "image": "$inputs.image",
+   "detections": "$steps.hands_judged.predictions",
+   "track_activation_threshold": "$steps.hand_confidence.output",
+   "high_conf_det_threshold": "$steps.hand_confidence.output",
+   "minimum_iou_threshold": 0.1,
+   "minimum_consecutive_frames": 1,
+   "lost_track_buffer": 30
+  },
+  {
+   "type": "roboflow_core/track_class_lock@v1",
+   "name": "hand_class_lock",
+   "image": "$inputs.image",
+   "detections": "$steps.hand_tracker.tracked_detections",
+   "min_votes": 1,
+   "vote_confidence": "$steps.continue_confidence.output",
+   "lead_margin": 1,
+   "switch_after": 3,
+   "state_ttl": 30,
+   "reattach_window": 5,
+   "reattach_iou": 0.3
+  },
+  {
+   "type": "roboflow_core/stabilize_detections@v2",
+   "name": "hands_stable",
+   "image": "$inputs.image",
+   "detections": "$steps.hand_class_lock.tracked_detections",
+   "smoothing_window_size": 3,
+   "bbox_smoothing_coefficient": 0.8
+  },
+  {
+   "type": "roboflow_core/detections_filter@v1",
+   "name": "people_now_in_zone",
+   "predictions": "$steps.people.predictions",
+   "operations": [
+    {
+     "type": "DetectionsFilter",
+     "filter_operation": {
+      "type": "StatementGroup",
+      "statements": [
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "confidence"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "(Number) >="
+        },
+        "right_operand": {
+         "type": "DynamicOperand",
+         "operand_name": "operator_confidence"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "type": "DetectionsOffset",
+     "offset_x": -300,
+     "offset_y": 0
+    },
+    {
+     "type": "DetectionsFilter",
+     "filter_operation": {
+      "type": "StatementGroup",
+      "operator": "and",
+      "statements": [
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "bottom_left"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "(Detection) in zone"
+        },
+        "right_operand": {
+         "type": "DynamicOperand",
+         "operand_name": "zone"
+        }
+       },
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "bottom_right"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "(Detection) in zone"
+        },
+        "right_operand": {
+         "type": "DynamicOperand",
+         "operand_name": "zone"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "operations_parameters": {
+    "operator_confidence": "$inputs.confidence",
+    "zone": "$inputs.zone"
+   }
+  },
+  {
+   "type": "roboflow_core/time_in_zone@v3",
+   "name": "zone_check",
+   "image": "$inputs.image",
+   "detections": "$steps.people_stable.tracked_detections",
+   "zone": "$inputs.zone",
+   "triggering_anchor": "BOTTOM_CENTER"
+  },
+  {
+   "type": "roboflow_core/expression@v1",
+   "name": "zone_status",
+   "data": {
+    "n": "$steps.zone_check.timed_detections",
+    "now": "$steps.people_now_in_zone.predictions"
+   },
+   "data_operations": {
+    "n": [
+     {
+      "type": "SequenceLength"
+     }
+    ],
+    "now": [
+     {
+      "type": "SequenceLength"
+     }
+    ]
+   },
+   "switch": {
+    "type": "CasesDefinition",
+    "cases": [
+     {
+      "type": "CaseDefinition",
+      "condition": {
+       "type": "StatementGroup",
+       "statements": [
+        {
+         "type": "BinaryStatement",
+         "left_operand": {
+          "type": "DynamicOperand",
+          "operand_name": "n"
+         },
+         "comparator": {
+          "type": "(Number) >"
+         },
+         "right_operand": {
+          "type": "StaticOperand",
+          "value": 0
+         }
+        },
+        {
+         "type": "BinaryStatement",
+         "left_operand": {
+          "type": "DynamicOperand",
+          "operand_name": "now"
+         },
+         "comparator": {
+          "type": "(Number) >"
+         },
+         "right_operand": {
+          "type": "StaticOperand",
+          "value": 0
+         }
+        }
+       ],
+       "operator": "or"
+      },
+      "result": {
+       "type": "StaticCaseResult",
+       "value": "ALERT"
+      }
+     }
+    ],
+    "default": {
+     "type": "StaticCaseResult",
+     "value": "CLEAR"
+    }
+   }
+  },
+  {
+   "type": "roboflow_core/expression@v1",
+   "name": "zone_color",
+   "data": {
+    "n": "$steps.zone_check.timed_detections",
+    "now": "$steps.people_now_in_zone.predictions"
+   },
+   "data_operations": {
+    "n": [
+     {
+      "type": "SequenceLength"
+     }
+    ],
+    "now": [
+     {
+      "type": "SequenceLength"
+     }
+    ]
+   },
+   "switch": {
+    "type": "CasesDefinition",
+    "cases": [
+     {
+      "type": "CaseDefinition",
+      "condition": {
+       "type": "StatementGroup",
+       "statements": [
+        {
+         "type": "BinaryStatement",
+         "left_operand": {
+          "type": "DynamicOperand",
+          "operand_name": "n"
+         },
+         "comparator": {
+          "type": "(Number) >"
+         },
+         "right_operand": {
+          "type": "StaticOperand",
+          "value": 0
+         }
+        },
+        {
+         "type": "BinaryStatement",
+         "left_operand": {
+          "type": "DynamicOperand",
+          "operand_name": "now"
+         },
+         "comparator": {
+          "type": "(Number) >"
+         },
+         "right_operand": {
+          "type": "StaticOperand",
+          "value": 0
+         }
+        }
+       ],
+       "operator": "or"
+      },
+      "result": {
+       "type": "StaticCaseResult",
+       "value": "#D32F2F"
+      }
+     }
+    ],
+    "default": {
+     "type": "StaticCaseResult",
+     "value": "#F2A900"
+    }
+   }
+  },
+  {
+   "type": "roboflow_core/detection_offset@v1",
+   "name": "barcode_padding",
+   "predictions": "$steps.barcode_boxes.predictions",
+   "offset_width": 30,
+   "offset_height": 40,
+   "units": "Percent (%)"
+  },
+  {
+   "type": "roboflow_core/dynamic_crop@v1",
+   "name": "barcode_crops",
+   "images": "$inputs.image",
+   "predictions": "$steps.barcode_padding.predictions"
+  },
+  {
+   "type": "roboflow_core/barcode_detector@v1",
+   "name": "decoder",
+   "images": "$steps.barcode_crops.crops"
+  },
+  {
+   "type": "roboflow_core/detections_filter@v1",
+   "name": "people_sure",
+   "predictions": "$steps.people.predictions",
+   "operations": [
+    {
+     "type": "DetectionsFilter",
+     "filter_operation": {
+      "type": "StatementGroup",
+      "statements": [
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "confidence"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "(Number) >="
+        },
+        "right_operand": {
+         "type": "DynamicOperand",
+         "operand_name": "operator_confidence"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "operations_parameters": {
+    "operator_confidence": "$inputs.confidence"
+   }
+  },
+  {
+   "type": "roboflow_core/detections_difference@v1",
+   "name": "people_untracked",
+   "reference_predictions": "$steps.people_stable.tracked_detections",
+   "candidate_predictions": "$steps.people_sure.predictions",
+   "spatial_weight": 1.0,
+   "class_mismatch_penalty": 0.0,
+   "reject_cost": 0.8
+  },
+  {
+   "type": "roboflow_core/detections_filter@v1",
+   "name": "hands_sure",
+   "predictions": "$steps.hands_judged.predictions",
+   "operations": [
+    {
+     "type": "DetectionsFilter",
+     "filter_operation": {
+      "type": "StatementGroup",
+      "statements": [
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "confidence"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "(Number) >="
+        },
+        "right_operand": {
+         "type": "DynamicOperand",
+         "operand_name": "operator_confidence"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "operations_parameters": {
+    "operator_confidence": "$steps.hand_confidence.output"
+   }
+  },
+  {
+   "type": "roboflow_core/detections_difference@v1",
+   "name": "hands_untracked",
+   "reference_predictions": "$steps.hands_stable.tracked_detections",
+   "candidate_predictions": "$steps.hands_sure.predictions",
+   "spatial_weight": 1.0,
+   "class_mismatch_penalty": 0.0,
+   "reject_cost": 0.8
+  },
+  {
+   "type": "roboflow_core/detections_consensus@v1",
+   "name": "tracked_boxes",
+   "predictions_batches": [
+    "$steps.people_stable.tracked_detections",
+    "$steps.hands_stable.tracked_detections"
+   ],
+   "required_votes": 1,
+   "class_aware": true,
+   "iou_threshold": 0.99
+  },
+  {
+   "type": "roboflow_core/detections_consensus@v1",
+   "name": "untracked_boxes",
+   "predictions_batches": [
+    "$steps.people_untracked.new_detections",
+    "$steps.hands_untracked.new_detections",
+    "$steps.barcode_boxes.predictions",
+    "$steps.dirt.predictions"
+   ],
+   "required_votes": 1,
+   "class_aware": true,
+   "iou_threshold": 0.99
+  },
+  {
+   "type": "roboflow_core/detections_consensus@v1",
+   "name": "shown_boxes",
+   "predictions_batches": [
+    "$steps.tracked_boxes.predictions",
+    "$steps.untracked_boxes.predictions"
+   ],
+   "required_votes": 1,
+   "class_aware": true,
+   "iou_threshold": 0.5
+  },
+  {
+   "type": "roboflow_core/detections_filter@v1",
+   "name": "hands_shown",
+   "predictions": "$steps.shown_boxes.predictions",
+   "operations": [
+    {
+     "type": "DetectionsFilter",
+     "filter_operation": {
+      "type": "StatementGroup",
+      "statements": [
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "class_name"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "in (Sequence)"
+        },
+        "right_operand": {
+         "type": "StaticOperand",
+         "value": [
+          "clean_hand",
+          "dirty_hand"
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "type": "roboflow_core/polygon_zone_visualization@v1",
+   "name": "viz_zone",
+   "image": "$inputs.image",
+   "zone": "$inputs.zone",
+   "color": "$steps.zone_color.output",
+   "opacity": 0.22
+  },
+  {
+   "type": "roboflow_core/bounding_box_visualization@v1",
+   "name": "viz_boxes",
+   "image": "$steps.viz_zone.image",
+   "predictions": "$steps.shown_boxes.predictions",
+   "thickness": 3,
+   "color_palette": "CUSTOM",
+   "custom_colors": [
+    "#8E24AA",
+    "#43A047",
+    "#FFB300",
+    "#E53935",
+    "#4FC3F7"
+   ]
+  },
+  {
+   "type": "roboflow_core/label_visualization@v1",
+   "name": "viz_labels",
+   "image": "$steps.viz_boxes.image",
+   "predictions": "$steps.shown_boxes.predictions",
+   "text": "Class and Confidence",
+   "text_scale": 0.6,
+   "text_thickness": 1,
+   "color_palette": "CUSTOM",
+   "custom_colors": [
+    "#8E24AA",
+    "#43A047",
+    "#FFB300",
+    "#E53935",
+    "#4FC3F7"
+   ]
+  },
+  {
+   "type": "roboflow_core/continue_if@v1",
+   "name": "on_alert",
+   "condition_statement": {
+    "type": "StatementGroup",
+    "statements": [
+     {
+      "type": "BinaryStatement",
+      "left_operand": {
+       "type": "DynamicOperand",
+       "operand_name": "status"
+      },
+      "comparator": {
+       "type": "=="
+      },
+      "right_operand": {
+       "type": "StaticOperand",
+       "value": "ALERT"
+      }
+     }
+    ]
+   },
+   "evaluation_parameters": {
+    "status": "$steps.zone_status.output"
+   },
+   "next_steps": [
+    "$steps.safety_event"
+   ]
+  },
+  {
+   "type": "roboflow_core/roboflow_vision_events@v1",
+   "name": "safety_event",
+   "event_type": "safety_alert",
+   "solution": "6RBdZ3Qy4R9IyB5KIqxK",
+   "input_image": "$inputs.image",
+   "output_image": "$steps.viz_labels.image",
+   "custom_metadata": {
+    "camera_id": "$inputs.camera_id",
+    "zone_status": "$steps.zone_status.output"
+   },
+   "cooldown_seconds": 10,
+   "fire_and_forget": true,
+   "disable_sink": "$inputs.disable_events"
+  }
+ ],
+ "outputs": [
+  {
+   "type": "JsonField",
+   "name": "annotated",
+   "selector": "$steps.viz_labels.image"
+  },
+  {
+   "type": "JsonField",
+   "name": "people",
+   "selector": "$steps.people_stable.tracked_detections"
+  },
+  {
+   "type": "JsonField",
+   "name": "people_in_zone",
+   "selector": "$steps.zone_check.timed_detections"
+  },
+  {
+   "type": "JsonField",
+   "name": "zone_status",
+   "selector": "$steps.zone_status.output"
+  },
+  {
+   "type": "JsonField",
+   "name": "barcode_boxes",
+   "selector": "$steps.barcode_boxes.predictions"
+  },
+  {
+   "type": "JsonField",
+   "name": "barcode_reads",
+   "selector": "$steps.decoder.predictions"
+  },
+  {
+   "type": "JsonField",
+   "name": "hands",
+   "selector": "$steps.hands_shown.predictions"
+  },
+  {
+   "type": "JsonField",
+   "name": "dirt_marks",
+   "selector": "$steps.dirt.predictions"
+  },
+  {
+   "type": "JsonField",
+   "name": "event_status",
+   "selector": "$steps.safety_event.message"
+  }
+ ]
+}

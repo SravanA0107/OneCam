@@ -1,0 +1,33 @@
+# OneCam operator application settings. Paths are relative to the repository root.
+# INFERENCE_URL and ROBOFLOW_API_KEY come from .env (never stored here).
+server:
+  host: 127.0.0.1
+  port: 8600
+
+camera:
+  index: 1               # DirectShow index (1 = USB Logitech Brio 105; 0 = integrated camera)
+  backend: dshow          # dshow | msmf | any
+  width: 1280
+  height: 720
+  reconnect_min_s: 0.5
+  reconnect_max_s: 8.0
+
+inference:
+  workflow: workflows/onecam_unified.json
+  video_identifier: onecam-cam0
+  confidence: 0.5
+  workflow_inputs:          # extra static inputs of the unified Workflow
+    camera_id: onecam-cam1
+    disable_events: true    # set false to send safety_alert Vision Events (10 s cooldown) to Roboflow
+  autostart: true
+  timeout_s: 10.0
+  jpeg_quality: 80
+  retry_min_s: 0.5
+  retry_max_s: 5.0
+  max_result_age_s: 2.0   # results older than this are never shown as live
+  info_poll_s: 5.0
+
+metrics:
+  window: 30              # frames used for median latency / FPS
+
+zones_file: configs/zones.yaml

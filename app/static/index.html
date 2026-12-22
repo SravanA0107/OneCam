@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OneCam</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header id="topbar">
+  <span class="brand">OneCam</span>
+  <span class="stat"><i id="camDot" class="dot"></i><span id="camText">Camera</span></span>
+  <span class="stat"><i id="infDot" class="dot"></i><span id="infText">Inference</span></span>
+  <span class="stat dim" id="modelText">-</span>
+  <span class="spacer"></span>
+  <span class="stat"><span class="dim">FPS</span> <b id="fps">-</b></span>
+  <span class="stat"><span class="dim">Latency</span> <b id="lat">-</b></span>
+</header>
+
+<main id="stage">
+  <img id="feed" src="/stream.mjpg" alt="Camera feed">
+  <canvas id="editor"></canvas>
+  <div id="alert" class="hidden">SAFETY ALERT<small id="alertSub"></small></div>
+  <div id="notice" class="hidden"></div>
+  <aside id="side">
+    <div id="handChip" class="chip hidden"></div>
+    <section id="decodedBox" class="hidden">
+      <h2>Decoded</h2>
+      <ul id="decoded"></ul>
+    </section>
+  </aside>
+  <div id="editHint" class="hidden">Click to add zone points &middot; right-click to undo &middot; at least 3 points</div>
+</main>
+
+<footer id="controls">
+  <button id="runBtn" type="button">Stop</button>
+  <label class="conf">Confidence <input id="conf" type="range" min="0.05" max="0.95" step="0.05"> <b id="confVal">-</b></label>
+  <span class="spacer"></span>
+  <span class="dim" id="peopleText"></span>
+  <span class="spacer"></span>
+  <button id="editBtn" type="button">Edit zone</button>
+  <button id="saveBtn" type="button" class="hidden primary">Save zone</button>
+  <button id="cancelBtn" type="button" class="hidden">Cancel</button>
+</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

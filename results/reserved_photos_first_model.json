@@ -1,0 +1,56 @@
+{
+ "model": "onecam-industrial/2",
+ "confidence": 0.5,
+ "dirty_ratio": 0.6,
+ "sources": {
+  "real_val": {
+   "images": 51,
+   "classes": {
+    "person": {
+     "objects": 0,
+     "AP50": null,
+     "found": 0,
+     "false_boxes": 1
+    },
+    "clean_hand": {
+     "objects": 51,
+     "AP50": 0.347,
+     "found": 25,
+     "false_boxes": 32
+    },
+    "dirty_hand": {
+     "objects": 54,
+     "AP50": 0.258,
+     "found": 6,
+     "false_boxes": 0
+    },
+    "dirt_mark": {
+     "objects": 87,
+     "AP50": 0.034,
+     "found": 5,
+     "false_boxes": 9
+    }
+   },
+   "hand_decision": {
+    "dirty_hands_called_dirty": [
+     8,
+     54
+    ],
+    "clean_hands_called_dirty": [
+     2,
+     51
+    ]
+   },
+   "hand_decision_with_marks": {
+    "dirty_hands_called_dirty": [
+     10,
+     54
+    ],
+    "clean_hands_called_dirty": [
+     3,
+     51
+    ]
+   }
+  }
+ }
+}
