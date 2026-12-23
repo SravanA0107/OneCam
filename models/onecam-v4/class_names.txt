@@ -1,0 +1,6 @@
+background_class83422
+barcode
+clean_hand
+dirt_mark
+dirty_hand
+person

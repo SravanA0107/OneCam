@@ -1,6 +1,6 @@
 # Validation
 
-Model `onecam-v4/1` at confidence 0.5. A box is correct at IoU 0.5 or higher. All figures come from the files in `results/`; the
+Model `onecam-v4/1`, the weights in `models/onecam-v4`, at confidence 0.5. A box is correct at IoU 0.5 or higher. All figures come from the files in `results/`; the
 command that made each file is at the top of its script in `evaluation/`. "First model" is the previous version, trained without
 real photos of dirty hands.
 
@@ -103,14 +103,14 @@ process named like an Inference server was not affected.
 
 | Function | Status | Live Roboflow access |
 |---|---|---|
-| App, launcher, sessions, camera handling | automated tests, `launcher.json`, `runtime.json` | offline for the tests; model access for live detection |
+| App, launcher, sessions, camera handling | automated tests, `launcher.json`, `runtime.json` | offline |
 | Dataset preparation | byte-identical rebuild from the original inputs | offline, except that person labels need the Inference server and an API key |
 | Annotation records and manifests | automated tests | offline |
 | Dataset upload | mocked API tests, the real client against a local stub, and a dry run over all 4,487 images. **This version of the script has not uploaded to Roboflow** | write access |
 | Training | recorded run in `training.json`; not repeated | write access and credits |
-| Detection, Workflow and speed figures | measured on the local server | model access |
+| Detection, Workflow and speed figures | measured on the local server | offline |
 | Comparing the saved Workflow (`deploy/sync_workflow.py --check`) | identical to the repository when last checked | workspace access |
-| Setup with a reviewer's own account | **not tested**; the access rules come from Roboflow's documentation | model access |
+| Setup from a fresh clone | new clone, new Python environments on Windows and in WSL2, empty caches, no API key: the five launcher cases pass, and the server downloads nothing from Roboflow. Done on the author's laptop, **not yet on a second computer** | offline |
 
 ## Manual checks with the live camera
 

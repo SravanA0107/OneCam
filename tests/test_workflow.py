@@ -29,7 +29,8 @@ def test_spec_keeps_app_outputs_and_does_not_pin_the_model():
 @pytest.fixture(scope="module")
 def live():
     cfg, session = load_config(), requests.Session()
-    session.headers["Authorization"] = f"Bearer {cfg.api_key}"
+    if cfg.api_key:
+        session.headers["Authorization"] = f"Bearer {cfg.api_key}"
     try:
         paths = session.get(f"{cfg.inference_url}/openapi.json", timeout=5).json()["paths"]
     except (requests.RequestException, ValueError):
@@ -38,6 +39,8 @@ def live():
         pytest.skip("no Inference server with /workflows/run_stateful")
 
     def run(path, spec, inputs):
+        if any(i["name"] == "model_id" for i in spec["inputs"]):
+            inputs = {"model_id": cfg.inference["workflow_inputs"]["model_id"], **inputs}
         r = session.post(f"{cfg.inference_url}{path}", json={"specification": spec, "inputs": inputs}, timeout=60)
         r.raise_for_status()
         return r.json()["outputs"][0]

@@ -5,7 +5,7 @@ clean/dirty decision: a hand is dirty when a dirty_hand box on it reaches `--dir
 also when a dirt_mark lies inside its box (the operator page).
 Real and synthetic sources are never pooled. The source is the file-name prefix before "__".
 
-    python -m evaluation.evaluate --model onecam-v4/1 --data <split with images/ and labels/> --out results/test.json
+    python -m evaluation.evaluate --model models/onecam-v4 --data <split with images/ and labels/> --out results/test.json
 """
 from __future__ import annotations
 
@@ -130,7 +130,8 @@ def main() -> None:
     a = ap.parse_args()
     cfg = load_config()
     session = requests.Session()
-    session.headers["Authorization"] = f"Bearer {cfg.api_key}"
+    if cfg.api_key:
+        session.headers["Authorization"] = f"Bearer {cfg.api_key}"
     files = sorted((a.data / "images").glob("*.jpg"))
     with ThreadPoolExecutor(3) as pool:
         predictions = list(pool.map(lambda f: detect(session, cfg.inference_url, a.model, f), files))

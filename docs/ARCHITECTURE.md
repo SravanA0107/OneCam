@@ -31,6 +31,9 @@ flowchart LR
 Every request carries `workflows/onecam_unified.json`, so the file in this repository is what runs. A copy is saved in the
 Roboflow workspace; `python deploy/sync_workflow.py --check` compares the two.
 
+The model is loaded from `models/onecam-v4`. The start script links `models/` into the server's working directory and allows local
+packages, so the model id `models/onecam-v4` needs no API key. This is safe only because the server listens on 127.0.0.1.
+
 ## The Workflow
 
 One RF-DETR pass yields all five classes: `person`, `barcode`, `clean_hand`, `dirty_hand` and `dirt_mark`.

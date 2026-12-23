@@ -14,7 +14,7 @@ annotation records, photo credits, dataset manifests, preparation scripts, and t
 | Open Images V7 and Wikimedia Commons | dirty and clean hands, close-up people | per photo: [photo_credits.csv](../assets/photo_credits.csv) |
 | Open Images V7 hand boxes (Google LLC) | starting boxes for the Open Images photos, then reviewed and extended | CC BY 4.0 |
 | [VisA](https://github.com/amazon-science/spot-diff) (Zou et al., ECCV 2022), without the PCB categories | backgrounds for synthetic barcodes | CC BY 4.0 |
-| RF-DETR COCO checkpoint (Roboflow) | starting point for training; person labels | Apache 2.0 |
+| RF-DETR Medium COCO checkpoint (Roboflow) | starting point for training; person labels. `models/onecam-v4` is this model, fine-tuned on the dataset below | [Apache 2.0](../models/onecam-v4/LICENSE) |
 
 Packages are installed, not redistributed, under their own licences: mainly Apache 2.0 (Roboflow Inference, OpenCV, requests), MIT
 (FastAPI, supervision) and BSD (uvicorn, PyTorch, NumPy).
@@ -112,8 +112,8 @@ exposure, blur, greyscale).
 
 1. Generate a dataset version with auto-orient only: no resize and no augmentation.
 2. Start a training with `model_type` and `train_recipe` from [`training/recipe.json`](../training/recipe.json).
-3. Set the new model as `inference.workflow_inputs.model_id` in `configs/app.yaml`. That is the whole deployment: the local
-   server downloads the model on the first request.
+3. Set the new model as `inference.workflow_inputs.model_id` in `configs/app.yaml` and your key in `.env`. The local server
+   downloads the model on the first request.
 4. Score it, with the server running: `python -m evaluation.evaluate --model <model id> --data <folder>/test --out <file>.json`.
 
 The recorded run stopped early after 12 of 18 epochs (30 minutes): validation mAP50 83.2, precision 85.5, recall 80.6

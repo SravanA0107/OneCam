@@ -10,7 +10,15 @@ INFERENCE_VENV="${INFERENCE_VENV:-${HOME}/onecam-inference}"
 EDGE_DIR="${EDGE_DIR:-${HOME}/onecam-edge}"
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "${EDGE_DIR}/inference/landing/out/static" "${EDGE_DIR}/inference/landing/out/_next/static"
+MODELS="${APP_DIR}/../../models"
+if [ "$(stat -c %s "${MODELS}/onecam-v4/weights.pth" 2>/dev/null || echo 0)" -lt 1000000 ]; then
+  echo "models/onecam-v4/weights.pth is missing or only a Git LFS pointer: run 'git lfs install' and 'git lfs pull'" >&2
+  exit 1
+fi
 cd "${EDGE_DIR}"
+ln -sfn "$(cd "${MODELS}" && pwd)" models  # so that the model id "models/onecam-v4" is the folder in this repository
+# Load that folder directly, without an API key. The server listens on 127.0.0.1 only.
+export ALLOW_INFERENCE_MODELS_DIRECTLY_ACCESS_LOCAL_PACKAGES=True MODELS_CACHE_AUTH_ENABLED=False
 export MODEL_CACHE_DIR="${MODEL_CACHE_DIR:-${HOME}/onecam-model-cache}"
 export USE_INFERENCE_MODELS="${USE_INFERENCE_MODELS:-True}"
 # Nothing derived from camera pictures leaves this machine: no metrics pingback, no active-learning uploads.

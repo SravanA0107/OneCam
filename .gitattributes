@@ -4,3 +4,5 @@
 *.jpg binary
 *.bat text eol=crlf
 *.sh text eol=lf
+models/** -text
+models/**/*.pth filter=lfs diff=lfs merge=lfs -text

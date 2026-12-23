@@ -18,6 +18,7 @@ inference:
   video_identifier: onecam-cam0
   confidence: 0.5
   workflow_inputs:          # extra static inputs of the unified Workflow
+    model_id: models/onecam-v4   # the folder in this repository; needs no API key. Or a Roboflow model id, with a key in .env
     camera_id: onecam-cam1
     disable_events: true    # set false to send safety_alert Vision Events (10 s cooldown) to Roboflow
   manage_server: true     # start the local Inference server with a session and stop it afterwards (frees the GPU)

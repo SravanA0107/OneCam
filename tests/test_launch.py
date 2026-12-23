@@ -1,5 +1,7 @@
 """The launcher with real app processes: no camera, GPU or browser, because no page starts a session."""
+import hashlib
 import http.server
+import json
 import socket
 import threading
 import time
@@ -9,7 +11,7 @@ import requests
 import yaml
 
 from app import launch
-from app.config import REPO_ROOT
+from app.config import REPO_ROOT, load_config
 
 PAGE = {"page": "launch-test"}
 
@@ -77,3 +79,15 @@ def test_main_opens_the_default_browser(url, monkeypatch):
     opened = []
     monkeypatch.setattr(launch.webbrowser, "open", lambda u: opened.append(u) or True)
     assert launch.main() == 0 and opened == [url[0]]
+
+
+def test_the_configured_model_is_the_complete_package_in_this_repository():
+    model = load_config().inference["workflow_inputs"]["model_id"]
+    assert model == "models/onecam-v4"
+    folder = REPO_ROOT / model
+    classes = (folder / "class_names.txt").read_text().split()
+    assert set(classes) == {"background_class83422", "person", "barcode", "clean_hand", "dirty_hand", "dirt_mark"}
+    assert json.loads((folder / "model_config.json").read_text())["model_architecture"] == "rfdetr"
+    weights = (folder / "weights.pth").read_bytes()
+    assert len(weights) > 1_000_000, "Git LFS pointer: run git lfs pull"
+    assert hashlib.sha256(weights).hexdigest() == "47f8af5db0a8287e782a16ff606c99df48af1eccc33150f9d0386f6ca0326e65"

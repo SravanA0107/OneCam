@@ -56,49 +56,49 @@ limitations: [Validation](docs/VALIDATION.md).
 
 ## Setup
 
-Needed: Windows 11 with WSL2 (Ubuntu 24.04), an NVIDIA GPU with 4 GB, Python 3.11 on Windows, a USB camera, and
-[access to the private model](#model-access).
+Needed: Windows 11 with WSL2 (Ubuntu 24.04), an NVIDIA GPU with 4 GB and a current driver (CUDA 13), Python 3.11 and Git on Windows, and a USB camera.
+**No Roboflow account or API key is needed**: the trained model is in `models/onecam-v4`, stored with Git LFS.
 
-1. Inference server, in WSL2, from the repository folder. For another folder, set `INFERENCE_VENV` in
-   `deploy/edge/start_edge_server.sh`.
+1. Clone, in PowerShell. Git for Windows includes Git LFS.
 
-   ```bash
-   sudo apt install python3-venv
-   python3 -m venv ~/onecam-inference
-   ~/onecam-inference/bin/pip install -r deploy/edge/requirements.txt
+   ```powershell
+   git lfs install
+   git clone <repository url> OneCam
+   cd OneCam
    ```
 
-2. App, in PowerShell:
+   `models\onecam-v4\weights.pth` must be 128 MB. If it is a tiny text file, run `git lfs pull`.
+
+2. App, in the same window:
 
    ```powershell
    py -3.11 -m venv .venv
    .venv\Scripts\python.exe -m pip install -r requirements.txt
-   copy .env.example .env
    ```
 
-3. Put your own key in `.env` as `ROBOFLOW_API_KEY`.
+3. Inference server, about 8 GB on disk. Type `wsl` in the same window, then:
+
+   ```bash
+   sudo apt update && sudo apt install -y python3-venv libgl1 libglib2.0-0t64
+   python3 -m venv ~/onecam-inference
+   ~/onecam-inference/bin/pip install -r deploy/edge/requirements.txt
+   exit
+   ```
+
 4. Set `camera.index` in `configs/app.yaml`: 0 for a single camera, usually 1 for a USB camera next to a built-in one.
 
-### Model access
+### Model and Workflow
 
-The model `onecam-v4/1` and the saved copy of the Workflow are private. No key is included in this repository. A reviewer needs:
-
-- a Roboflow account of their own, invited by the author to the workspace that owns the model;
-- a private API key that they create **in that workspace** (Settings, API Keys). Roboflow keys belong to a workspace, so a key from
-  another workspace cannot load the model. Creating one takes the Admin role or a custom role with that permission.
-
-The key only has to run inference with this model. Access to the saved Workflow is optional, because the app sends
-`workflows/onecam_unified.json` with every request. The server downloads the model once with the reviewer's key and then runs it
-locally; Roboflow does not charge credits for self-hosted inference.
-
-Without access, everything marked "offline" in [Validation](docs/VALIDATION.md#what-was-verified-and-what-needs-roboflow) still
-runs, and another model can be trained from [the recipe](docs/DATASET.md#training) and set as
-`inference.workflow_inputs.model_id` in `configs/app.yaml`.
+- **Model:** `models/onecam-v4` holds the weights of the Roboflow training `onecam-v4/1`, unchanged. The Inference server loads the
+  folder as a [local model package](https://docs.roboflow.com/deployment/self-hosted/inference-server/configuration/model-security#direct-local-packages).
+  Origin, checksum and licence: [model card](models/onecam-v4/README.md).
+- **Workflow:** `workflows/onecam_unified.json` is a native Roboflow Workflow. The app sends it with every request.
+- The Roboflow training project and its images are private and are not needed to run OneCam.
 
 ## Run
 
 Double-click **`Start_OneCam.bat`**. The page opens in the default browser with the camera off. Press **Start camera**; detection
-follows in under a minute. The first start also downloads the model.
+follows in under a minute. The first start takes longer.
 
 Closing the last OneCam tab stops the camera, the Inference server and the app. A refresh keeps them running.
 
@@ -107,7 +107,7 @@ Printable test labels are in `assets/barcodes/`; print them at 100% size.
 | Symptom | What to do |
 |---|---|
 | NO CAMERA SIGNAL | check `camera.index`, and that no other program uses the camera |
-| INFERENCE OFFLINE | the app restarts the server by itself; if that keeps failing, see `runtime\logs\app.log` |
+| INFERENCE OFFLINE | the app restarts the server by itself; if that keeps failing, see `runtime\logs\app.log`. A Git LFS message there means that the weights are missing: run `git lfs pull` |
 | ONECAM IS NOT RUNNING | the page outlived the app, for example in a suspended tab; run `Start_OneCam.bat` again |
 | UNREADABLE | hold the label closer and flatter, without glare |
 | About 5 FPS | the camera sends uncompressed video; it must support MJPG at 1280x720 |
@@ -120,13 +120,13 @@ Printable test labels are in `assets/barcodes/`; print them at 100% size.
 .venv\Scripts\ruff.exe check .
 ```
 
-Seven tests in `tests/test_workflow.py` need a running server and model access, and are skipped without a server. Start it in WSL2 with
+Seven tests in `tests/test_workflow.py` need a running server and are skipped without one. Start it in WSL2 with
 `ONECAM_IDLE_EXIT_S=0 bash deploy/edge/start_edge_server.sh`. Some of them also need the test images in `ONECAM_DATA_DIR`.
 
 | Path | Content |
 |---|---|
 | `app/` | camera, inference loop, results, operator page, launcher |
-| `workflows/` | the Workflow definition |
+| `workflows/`, `models/` | the Workflow definition and the trained model |
 | `configs/` | camera, timeouts, confidence, safety zone |
 | `deploy/` | Inference server with the stateful route; Workflow sync with the Roboflow workspace |
 | `training/` | dataset preparation, upload and training recipe |
@@ -140,4 +140,5 @@ Documentation: [Architecture](docs/ARCHITECTURE.md), [Validation](docs/VALIDATIO
 ## Licence
 
 This repository is shared privately for evaluation and carries no open-source licence. Third-party images, annotations, models and
-packages keep their own terms, listed in [Dataset, licences and training](docs/DATASET.md#sources-and-licences).
+packages keep their own terms, listed in [Dataset, licences and training](docs/DATASET.md#sources-and-licences). The model in
+`models/onecam-v4` is under Apache 2.0.

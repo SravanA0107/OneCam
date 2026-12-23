@@ -89,7 +89,8 @@ def build_clips(data: Path, n: int) -> list[dict]:
 def poster(path: str):
     """A function that posts one Workflow request to `path` and returns (response, seconds)."""
     cfg, session = load_config(), requests.Session()
-    session.headers["Authorization"] = f"Bearer {cfg.api_key}"
+    if cfg.api_key:
+        session.headers["Authorization"] = f"Bearer {cfg.api_key}"
 
     def post(body: dict) -> tuple[dict, float]:
         t0 = time.perf_counter()
@@ -236,7 +237,7 @@ def main() -> None:
     for clip in clips:
         first_seen = None
         for mode, post in posts.items():  # stateless first: it shows when the detector first sees the person
-            frames = run_clip(post, spec, clip, a.confidence, None)
+            frames = run_clip(post, spec, clip, a.confidence, cfg.inference["workflow_inputs"]["model_id"])
             if mode == "stateless":
                 first_seen = next((t for t, r in enumerate(frames) if any(b["cls"] == "person" for b in r["boxes"])), None)
             runs[mode][clip["name"]] = {"frames": frames, "metrics": clip_metrics(clip, frames, first_seen)}
