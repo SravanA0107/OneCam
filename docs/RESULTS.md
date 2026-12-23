@@ -79,15 +79,26 @@ The clean-to-dirty change itself was recognised in only 1 of 3 clips, which is t
 
 GTX 1650 4 GB laptop, live 1280x720 camera, full Workflow.
 
-`soak.json`, a 6 minute run in which the server was killed on purpose:
+`lifecycle.json`, from `evaluation/lifecycle_test.py`: six start/stop cycles, then 2 minutes with the server killed half way.
 
-- 9.2 frames per second and 141 ms per frame (medians before the outage).
-- During the outage the app reported OFFLINE in every sample and never showed a result as live.
-- It was live again 30 s after the server restart, which includes loading the model. The app had no errors.
-- At the end, 849 MiB of GPU memory was in use.
+| | |
+|---|---|
+| Speed | 8.8 frames per second, 141 ms per frame (medians) |
+| Start camera to live detection | about 16 s; 30 to 47 s when WSL2 also has to start |
+| Stop: camera released, GPU memory freed | 0.3 s, 1.3 s |
+| Heartbeats end (browser crash): the same | 7.4 s, 8.4 s |
+| Server killed | never shown as live meanwhile; restarted by the app and live again after 26 s |
+| CPU | app 0.24 cores, server 0.95 cores |
+| Memory while live | app 140 MB, server 2.2 GB, GPU 849 MiB |
+| App after six cycles | the same threads, handles and memory as after the first, within 2 MB |
 
-The view was nearly empty during this run; with several barcodes or hands in view it is slower (about 7 FPS in the
-screenshots, which were taken with a browser running on the same machine).
+Separate manual checks with Edge: closing the tab released the camera after 3.7 s, and killing the browser after 8.7 s. When the
+app itself was killed, the camera was free at once and the GPU after 62 s. In a hidden window for 6.5 minutes, detection kept
+running and memory stayed flat. In that time the app made no connection to another machine. The server's largest single
+connection to Roboflow's services sent 6 kB, too little for camera pictures, and no picture file was written in WSL2.
+
+The view was nearly empty in these runs; with several barcodes or hands in view it is slower (about 7 FPS in the screenshots,
+which were taken with a browser running on the same machine).
 
 An earlier build also ran for 4.8 hours at 5 FPS (86,598 frames) and recovered by itself from two server timeouts. No
 recording of that run is in this repository.

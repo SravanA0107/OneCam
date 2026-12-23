@@ -9,6 +9,7 @@ camera:
   backend: dshow          # dshow | msmf | any
   width: 1280
   height: 720
+  fps: 15                 # inference handles about 9; decoding 30 costs almost twice the CPU; 0 = camera default
   reconnect_min_s: 0.5
   reconnect_max_s: 8.0
 
@@ -19,13 +20,19 @@ inference:
   workflow_inputs:          # extra static inputs of the unified Workflow
     camera_id: onecam-cam1
     disable_events: true    # set false to send safety_alert Vision Events (10 s cooldown) to Roboflow
-  autostart: true
+  manage_server: true     # start the local Inference server with a session and stop it afterwards (frees the GPU)
   timeout_s: 10.0
   jpeg_quality: 80
   retry_min_s: 0.5
   retry_max_s: 5.0
   max_result_age_s: 2.0   # results older than this are never shown as live
   info_poll_s: 5.0
+
+# The camera and the Inference server run only after Start on the page, and only while a page is open.
+session:
+  page_timeout_s: 8.0     # no heartbeat from any page for this long: stop everything (crashed or frozen browser)
+  leave_grace_s: 3.0      # after a tab is closed; long enough for a reload to keep the session
+  exit_after_min: 10      # the idle app exits when no page has been open for this long; 0 = never
 
 metrics:
   window: 30              # frames used for median latency / FPS

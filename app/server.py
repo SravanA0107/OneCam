@@ -1,6 +1,11 @@
-"""FastAPI operator server: UI, MJPEG stream, state and control endpoints."""
+"""FastAPI operator server: UI, MJPEG stream, state and control endpoints.
+
+The camera and the Inference server run only during a session. A session needs an explicit start from an open page and
+ends on Stop, or when no page has sent a heartbeat for `session.page_timeout_s`.
+"""
 from __future__ import annotations
 
+import asyncio
 import logging
 import threading
 import time
@@ -9,14 +14,16 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.camera import CONNECTED, CameraWorker, opencv_factory
 from app.config import Config
+from app.edge import LOCAL, make_server
 from app.frames import LatestFrame
-from app.inference import ONLINE, InferenceWorker, WorkflowClient, model_ids
+from app.inference import ONLINE, STARTING, InferenceWorker, WorkflowClient, model_ids
 from app.zones import load_zones, safety_zone, save_zones, validate_points
 
 log = logging.getLogger("onecam")
@@ -27,7 +34,7 @@ class OneCam:
     """Wires camera, inference and zone state together; independent of HTTP for testing."""
 
     def __init__(self, cfg: Config, camera: CameraWorker | None = None, client=None,
-                 frames: LatestFrame | None = None) -> None:
+                 frames: LatestFrame | None = None, server=None, clock=time.monotonic) -> None:
         self.cfg = cfg
         cam, inf = cfg.camera, cfg.inference
         self.width, self.height = int(cam.get("width", 1280)), int(cam.get("height", 720))
@@ -35,7 +42,8 @@ class OneCam:
         self.zones = load_zones(cfg.zones_file)
         self._zone_lock = threading.Lock()
         self.camera = camera or CameraWorker(
-            opencv_factory(int(cam.get("index", 1)), cam.get("backend", "dshow"), self.width, self.height),
+            opencv_factory(int(cam.get("index", 1)), cam.get("backend", "dshow"), self.width, self.height,
+                           float(cam.get("fps", 0))),
             self.frames, self.width, self.height,
             float(cam.get("reconnect_min_s", 0.5)), float(cam.get("reconnect_max_s", 8.0)))
         self.client = client or WorkflowClient(
@@ -47,8 +55,19 @@ class OneCam:
             self.client, self.frames, self.zone_points, float(inf.get("confidence", 0.5)),
             cfg.metrics_window, float(inf.get("retry_min_s", 0.5)), float(inf.get("retry_max_s", 5.0)),
             float(inf.get("max_result_age_s", 2.0)), self.processed_fps)
+        self.server = server or make_server(cfg.inference_url, bool(inf.get("manage_server", True)))
         self.server_info: dict | None = None
-        self._stop = threading.Event()
+        self.page_timeout = float(cfg.session.get("page_timeout_s", 8.0))
+        self.leave_grace = float(cfg.session.get("leave_grace_s", 3.0))
+        self.active = False
+        self.stop_reason: str | None = None
+        self.server_error: str | None = None
+        self.last_page_ts = clock()
+        self._clock = clock
+        self._pages: dict[str, float] = {}  # page id -> time by which its next heartbeat must arrive
+        self._pages_lock = threading.Lock()
+        self._life = threading.Lock()  # one start or stop at a time
+        self._end = threading.Event()  # ends the threads of the current session
         self._raw_cache: tuple[int, bytes] | None = None
 
     def processed_fps(self) -> float:
@@ -69,23 +88,85 @@ class OneCam:
                 save_zones(self.cfg.zones_file, self.zones)
         return pts
 
-    # -- lifecycle -------------------------------------------------------------------
+    # -- pages -------------------------------------------------------------------------
+    def heartbeat(self, page: str) -> None:
+        now = self._clock()
+        with self._pages_lock:
+            self._pages[page] = now + self.page_timeout
+        self.last_page_ts = now
+
+    def leave(self, page: str) -> None:
+        """The page is closing or reloading. A reload sends the next heartbeat within the grace time."""
+        with self._pages_lock:
+            if page in self._pages:
+                self._pages[page] = min(self._pages[page], self._clock() + self.leave_grace)
+
+    def watched(self) -> bool:
+        now = self._clock()
+        with self._pages_lock:
+            self._pages = {p: t for p, t in self._pages.items() if t > now}
+            return bool(self._pages)
+
+    # -- session -----------------------------------------------------------------------
+    def start_session(self, page: str) -> None:
+        self.heartbeat(page)
+        with self._life:
+            if self.active:
+                return
+            self.camera.start()
+            self._end = threading.Event()
+            self.active, self.stop_reason, self.server_error = True, None, None
+            for target in (self._watch_pages, self._run_server):
+                threading.Thread(target=target, args=(self._end,), name=target.__name__, daemon=True).start()
+
+    def stop_session(self, reason: str, only: threading.Event | None = None) -> None:
+        """Camera off first, then free the GPU by stopping the Inference server."""
+        with self._life:
+            if not self.active or (only is not None and only is not self._end):
+                return
+            self._end.set()
+            self.active, self.stop_reason = False, reason
+            self.worker.stop_inference()
+            if not self.camera.stop():
+                log.warning("camera driver has not returned yet; it is released as soon as it does")
+            self._raw_cache = self.server_info = None
+            getattr(self.client, "close", lambda: None)()
+
+    def _watch_pages(self, end: threading.Event) -> None:
+        while not end.wait(0.5):
+            if not self.watched():
+                self.stop_session("page closed", only=end)
+
+    def _run_server(self, end: threading.Event) -> None:
+        """Bring the Inference server up, start it again if it dies, and stop it with the session."""
+        poll, retry = float(self.cfg.inference.get("info_poll_s", 5.0)), 1.0
+        try:
+            while not end.is_set():
+                info = self.client.info()
+                if end.is_set():
+                    break
+                self.server_info = info
+                if info is not None:
+                    self.server_error, retry = None, 1.0
+                    self.worker.start_inference()
+                elif self.worker.status != ONLINE:  # a busy server may miss one /info while it still answers frames
+                    try:
+                        self.server.ensure()
+                    except Exception as e:  # noqa: BLE001
+                        log.warning("Inference server: %s", e)
+                        self.server_error, retry = str(e), min(retry * 2, 30.0)
+                end.wait(poll if info is not None else retry)
+        finally:
+            self.server.stop()
+
     def start(self) -> None:
-        self.camera.start()
+        """Start the idle app: no camera, no Inference server."""
         self.worker.start()
-        threading.Thread(target=self._poll_info, name="info", daemon=True).start()
-        if self.cfg.inference.get("autostart", True):
-            self.worker.start_inference()
 
     def stop(self) -> None:
-        self._stop.set()
+        self.stop_session("app stopped")
         self.worker.stop()
-        self.camera.stop()
-
-    def _poll_info(self) -> None:
-        while not self._stop.is_set():
-            self.server_info = self.client.info()
-            self._stop.wait(float(self.cfg.inference.get("info_poll_s", 5.0)))
+        self.server.stop()  # waits for a stop that is already running
 
     # -- outputs ----------------------------------------------------------------------
     def state(self) -> dict:
@@ -95,16 +176,20 @@ class OneCam:
             res = None  # camera lost: never report the last detections as live (same rule as display_frame)
         info = self.server_info
         inf_status = self.worker.status
+        if self.active and not self.worker.running:
+            inf_status = STARTING  # waiting for the Inference server
         if inf_status == ONLINE and res is None and self.worker.running:
             inf_status = "WAITING"  # online but no fresh result (e.g. camera down)
         s = {
+            "session": {"active": self.active, "stop_reason": self.stop_reason,
+                        "camera_released": not self.camera.open},
             "camera": {"status": cam_status, "fps": round(self.camera.fps, 1),
                        "resolution": [self.width, self.height]},
             "inference": {
                 "status": inf_status, "running": self.worker.running,
                 "fps": round(self.worker.fps, 2),
                 "latency_ms": None if self.worker.latency_ms is None else round(self.worker.latency_ms, 1),
-                "confidence": self.worker.confidence, "error": self.worker.error,
+                "confidence": self.worker.confidence, "error": self.server_error or self.worker.error,
                 "frames_processed": self.worker.frames_processed, "frames_skipped": self.worker.frames_skipped,
                 "server": {"url": self.cfg.inference_url, "reachable": info is not None,
                            "name": (info or {}).get("name"), "version": (info or {}).get("version")},
@@ -141,39 +226,78 @@ class OneCam:
         return f"r{f.seq}", self._raw_cache[1]
 
 
-def create_app(cfg: Config, onecam: OneCam | None = None, autostart: bool = True) -> FastAPI:
+def create_app(cfg: Config, onecam: OneCam | None = None, on_idle=None) -> FastAPI:
+    """`on_idle` is called when no page has been open for `session.exit_after_min`; __main__ then exits."""
     oc = onecam or OneCam(cfg)
+    exit_after = 60 * float(cfg.session.get("exit_after_min", 10))
+
+    async def exit_when_unused():
+        while exit_after > 0 and on_idle:
+            await asyncio.sleep(min(5, exit_after))
+            if not oc.active and oc._clock() - oc.last_page_ts > exit_after:
+                on_idle()
+                return
 
     @asynccontextmanager
     async def lifespan(_app):
-        if autostart:
-            oc.start()
+        oc.start()
+        idle = asyncio.create_task(exit_when_unused())
         yield
-        oc.stop()
+        idle.cancel()
+        await run_in_threadpool(oc.stop)
 
     app = FastAPI(title="OneCam", lifespan=lifespan)
     app.state.onecam = oc
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
+    @app.middleware("http")
+    async def this_page_only(request: Request, call_next):
+        """No other website may start the camera or see the picture (cross-site requests, DNS rebinding)."""
+        foreign = request.headers.get("sec-fetch-site") in ("cross-site", "same-site") and request.url.path != "/"
+        origin = request.headers.get("origin")
+        if (request.url.hostname not in (*LOCAL, cfg.host) or foreign
+                or (origin and origin != f"{request.url.scheme}://{request.headers.get('host')}")):
+            return JSONResponse({"detail": "forbidden"}, 403)
+        return await call_next(request)
+
+    def page_id(cmd: dict) -> str:
+        page = cmd.get("page")
+        if not isinstance(page, str) or not 8 <= len(page) <= 64:
+            raise HTTPException(400, "a page id is needed")
+        return page
+
     @app.get("/")
     def index():
-        return FileResponse(STATIC / "index.html")
+        return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
     @app.get("/health")
     def health():
-        return {"ok": True, "camera": oc.camera.status, "inference": oc.worker.status}
+        return {"ok": True, "active": oc.active, "camera": oc.camera.status, "inference": oc.worker.status}
 
     @app.get("/api/state")
     def state():
         return JSONResponse(oc.state())
 
+    @app.post("/api/heartbeat")
+    async def heartbeat(cmd: dict = Body(...)):
+        oc.heartbeat(page_id(cmd))
+        return {"active": oc.active}
+
+    @app.post("/api/leave")
+    async def leave(cmd: dict = Body(...)):
+        oc.leave(page_id(cmd))
+        return {}
+
     @app.post("/api/control")
     def control(cmd: dict = Body(...)):
         action = cmd.get("action")
         if action == "start":
-            oc.worker.start_inference()
+            try:
+                oc.start_session(page_id(cmd))
+            except RuntimeError as e:
+                raise HTTPException(503, str(e)) from e
         elif action == "stop":
-            oc.worker.stop_inference()
+            oc.stop_session("stopped")
         elif action == "confidence":
             try:
                 v = float(cmd.get("value", 0.5))
@@ -191,17 +315,23 @@ def create_app(cfg: Config, onecam: OneCam | None = None, autostart: bool = True
             raise HTTPException(400, f"unknown action {action!r}")
         return oc.state()
 
+    @app.post("/api/exit")
+    async def exit_app():
+        """Used by deploy/stop.ps1 for a clean shutdown."""
+        getattr(app.state, "exit", lambda: None)()
+        return {}
+
     @app.get("/stream.mjpg")
-    def stream():
-        def gen():
+    async def stream():
+        async def gen():
             last = None
-            while True:
-                key, jpg = oc.display_frame()
+            while oc.active:
+                key, jpg = await run_in_threadpool(oc.display_frame)
                 if key != last or key == "nosignal":
                     last = key
                     yield (b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
                            + str(len(jpg)).encode() + b"\r\n\r\n" + jpg + b"\r\n")
-                time.sleep(0.5 if key == "nosignal" else 0.03)
+                await asyncio.sleep(0.5 if key == "nosignal" else 0.04)
         return StreamingResponse(gen(), media_type="multipart/x-mixed-replace; boundary=frame",
                                  headers={"Cache-Control": "no-store"})
 

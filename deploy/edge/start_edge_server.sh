@@ -12,6 +12,8 @@ mkdir -p "${EDGE_DIR}/inference/landing/out/static" "${EDGE_DIR}/inference/landi
 cd "${EDGE_DIR}"
 export MODEL_CACHE_DIR="${MODEL_CACHE_DIR:-${HOME}/onecam-model-cache}"
 export USE_INFERENCE_MODELS="${USE_INFERENCE_MODELS:-True}"
+# Nothing derived from camera pictures leaves this machine: no metrics pingback, no active-learning uploads.
+export METRICS_ENABLED=False ACTIVE_LEARNING_ENABLED=False
 export DEFAULT_DEVICE="${DEFAULT_DEVICE:-cuda}"
 export DISABLED_INFERENCE_MODELS_BACKENDS="${DISABLED_INFERENCE_MODELS_BACKENDS:-onnx,trt}"
 

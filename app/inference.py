@@ -90,6 +90,12 @@ class WorkflowClient:
         self.warm = True
         return r.json().get("outputs")
 
+    def close(self) -> None:
+        """End of a session: forget the tracks and the last picture, and close the connections."""
+        self.new_session()
+        self.warm = False
+        self.session.close()
+
     def info(self) -> dict | None:
         try:
             r = self.session.get(f"{self.url}/info", timeout=2)
@@ -102,7 +108,7 @@ class InferenceWorker:
     def __init__(self, client, frames: LatestFrame, get_zone: Callable[[], list], confidence: float = 0.5,
                  window: int = 30, retry_min: float = 0.5, retry_max: float = 5.0,
                  max_result_age: float = 2.0, get_fps: Callable[[], float] = lambda: 10.0,
-                 sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic) -> None:
+                 sleep: Callable[[float], None] | None = None, clock: Callable[[], float] = time.monotonic) -> None:
         self.client, self.frames, self.get_zone, self.get_fps = client, frames, get_zone, get_fps
         self.confidence = confidence
         self.retry_min, self.retry_max, self.max_result_age = retry_min, retry_max, max_result_age
@@ -118,21 +124,29 @@ class InferenceWorker:
         self._lock = threading.Lock()
         self._latencies: deque[float] = deque(maxlen=window)
         self._done_ts: deque[float] = deque(maxlen=window)
-        self._sleep, self._clock = sleep, clock
+        self._clock = clock
         self._stop = threading.Event()
         self._wake = threading.Event()
+        self._halt = threading.Event()  # set while stopped; interrupts the retry back-off
+        self._sleep = sleep or self._halt.wait
+        self._run_id = 0
         self._thread: threading.Thread | None = None
 
     # -- control -------------------------------------------------------------------
     def start_inference(self) -> None:
+        if not self.running:
+            self._run_id += 1
+            self.status, self.error, self.backoff = STARTING, None, self.retry_min
+            self._latencies.clear()
+            self._done_ts.clear()
+        self._halt.clear()
         self.running = True
-        if self.status in (STOPPED,):
-            self.status = STARTING
         self._wake.set()
 
     def stop_inference(self) -> None:
         self.running = False
-        self.status = STOPPED
+        self._halt.set()
+        self.status, self.error = STOPPED, None
         self._set_result(None)
 
     def _set_result(self, r: Result | None) -> None:
@@ -155,13 +169,15 @@ class InferenceWorker:
             return False
         if self.last_seq and frame.seq > self.last_seq + 1:
             self.frames_skipped += frame.seq - self.last_seq - 1
-        self.last_seq = frame.seq
+        self.last_seq, run_id = frame.seq, self._run_id
         try:
             outputs = self.client.run(frame, self.get_zone(), self.confidence, self.get_fps())
             now = self._clock()
             result = parse_outputs(outputs, frame.seq, now)  # a malformed response is a failure too
             result.captured_ts = frame.ts
         except Exception as e:  # noqa: BLE001 - any failure means the result is not live
+            if not self.running or run_id != self._run_id:
+                return False  # stopped meanwhile; the server may have been shut down on purpose
             self._set_result(None)
             getattr(self.client, "new_session", lambda: None)()  # nothing is carried over an outage
             if self.status != OFFLINE:
@@ -171,7 +187,7 @@ class InferenceWorker:
             self._sleep(self.backoff)
             self.backoff = min(self.backoff * 2, self.retry_max)
             return False
-        if not self.running:  # stopped while the request was in flight
+        if not self.running or run_id != self._run_id:  # stopped while the request was in flight
             return False
         self._set_result(result)
         self._latencies.append(now - frame.ts)
@@ -211,7 +227,7 @@ class InferenceWorker:
     def _run(self) -> None:
         while not self._stop.is_set():
             if not self.running:
-                self._wake.wait(0.5)
+                self._wake.wait()  # idle costs nothing
                 self._wake.clear()
                 continue
             try:
@@ -222,6 +238,7 @@ class InferenceWorker:
 
     def stop(self) -> None:
         self._stop.set()
+        self._halt.set()
         self._wake.set()
         if self._thread:
             self._thread.join(timeout=3)

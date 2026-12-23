@@ -63,6 +63,7 @@ class FakeCap:
         self.reads = list(reads)
 
     def read(self):
+        time.sleep(0.002)
         ok = self.reads.pop(0) if self.reads else False
         return (True, IMG) if ok else (False, None)
 
@@ -216,7 +217,7 @@ def test_hand_status_clean_and_dirty():
 # ---- HTTP API / state schema -----------------------------------------------------
 def make_onecam(tmp_path, client):
     cfg = Config(zones_file=tmp_path / "zones.yaml", camera={"width": 1280, "height": 720},
-                 inference={"autostart": False})
+                 inference={"manage_server": False, "info_poll_s": 0.05})
     frames = LatestFrame()
     cam = CameraWorker(lambda: None, frames, sleep=lambda s: None)
     oc = OneCam(cfg, camera=cam, client=client, frames=frames)
@@ -224,7 +225,7 @@ def make_onecam(tmp_path, client):
     return oc
 
 
-STATE_KEYS = {"camera", "inference", "live", "zone", "result_age_ms", "zone_status", "people", "people_in_zone",
+STATE_KEYS = {"session", "camera", "inference", "live", "zone", "result_age_ms", "zone_status", "people", "people_in_zone",
               "tracker_ids", "barcodes", "hands", "hand_status", "dirt_marks"}
 
 
@@ -260,18 +261,20 @@ class LiveServer:
 
 def test_state_schema_and_control(tmp_path):
     oc = make_onecam(tmp_path, FakeClient())
-    oc.camera.status = CONNECTED
-    app = create_app(oc.cfg, onecam=oc, autostart=False)
+    oc.camera.open_capture = lambda: FakeCap([True] * 10**5)
+    app = create_app(oc.cfg, onecam=oc)
     with LiveServer(app) as c:
         assert c.get("/health").json()["ok"] is True
         s = c.get("/api/state").json()
         assert STATE_KEYS <= set(s) and s["live"] is False
         assert {"status", "running", "fps", "latency_ms", "confidence", "server", "workflow", "models"} <= set(s["inference"])
         assert s["inference"]["models"] == ["fake-model"]
-        c.post("/api/control", json={"action": "start"})
-        oc.frames.put(IMG)
-        oc.worker.step(wait=0.01)
-        s = c.get("/api/state").json()
+        c.post("/api/control", json={"action": "start", "page": "test-page"})
+        for _ in range(100):
+            s = c.get("/api/state").json()
+            if s["live"]:
+                break
+            time.sleep(0.02)
         assert s["live"] is True and s["zone_status"] == "ALERT" and s["people_in_zone"] == 1
         assert s["barcodes"][0]["value"] == "4006381333931" and s["hand_status"] == "DIRTY"
         assert oc.display_frame()[0].startswith("a")
@@ -340,7 +343,7 @@ def test_malformed_response_is_a_failure_not_a_stale_live_result(monkeypatch):
 
 def test_non_numeric_confidence_is_rejected(tmp_path):
     oc = make_onecam(tmp_path, FakeClient())
-    app = create_app(oc.cfg, onecam=oc, autostart=False)
+    app = create_app(oc.cfg, onecam=oc)
     with LiveServer(app) as c:
         assert c.post("/api/control", json={"action": "confidence", "value": "abc"}).status_code == 400
         assert c.post("/api/control", json={"action": "confidence", "value": None}).status_code == 400

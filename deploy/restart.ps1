@@ -1,4 +1,4 @@
-# Restart OneCam (also frees GPU memory held by previously loaded models on the inference server).
+# Restart the OneCam app. The camera stays off until you press Start on the page.
+param([switch]$NoBrowser)
 & "$PSScriptRoot\stop.ps1"
-Start-Sleep 3
-& "$PSScriptRoot\start.ps1"
+& "$PSScriptRoot\start.ps1" -NoBrowser:$NoBrowser

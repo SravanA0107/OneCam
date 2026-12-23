@@ -35,15 +35,29 @@ Set `camera.index` in `configs/app.yaml`: 1 is a USB camera next to a built-in o
 powershell -ExecutionPolicy Bypass -File deploy\start.ps1
 ```
 
-Then open http://127.0.0.1:8600. `deploy\stop.ps1` stops both processes and `deploy\restart.ps1` restarts them. The first
-start downloads the model weights, which takes about a minute.
+This starts the app and opens http://127.0.0.1:8600. Press **Start camera** on the page: the app opens the camera and starts
+the Inference server. The very first start also downloads the model weights. `deploy\stop.ps1` ends everything.
+
+## Camera and privacy
+
+- The camera opens only after **Start camera** on the page, never by itself.
+- The page sends a heartbeat every 2 s. The camera, the Inference server and its GPU memory are released on **Stop
+  camera**, 3 to 4 s after the page is closed, or 8 to 9 s after the browser crashes or freezes. Any open OneCam page keeps
+  the session alive, also a hidden one.
+- The idle app exits after 10 minutes without an open page. If the app itself is killed, Windows closes the camera and the
+  Inference server exits after a minute without requests. The times are set under `session` in `configs/app.yaml`.
+- No picture is written to disk, and core dumps of the server are disabled. Pictures go from the app to the Inference
+  server on the same machine, and not further. Only the optional Vision Events, off by default, send pictures to Roboflow.
+- The Inference server does contact Roboflow to check the API key, to fetch the model and to report usage counts. Its
+  metrics reporting and active-learning uploads are turned off.
+- Other websites cannot start the camera or read the picture: the app accepts requests only from its own page.
 
 ## Configuration
 
 | File | Content |
 |---|---|
 | `.env` | API key and server URL; ignored by git |
-| `configs/app.yaml` | camera, confidence, timeouts, Workflow inputs. `disable_events: false` sends `safety_alert` Vision Events, at most one every 10 s while an alert lasts. The use case ID (`solution` in the Workflow) belongs to the original workspace |
+| `configs/app.yaml` | camera, confidence, timeouts, Workflow inputs. `disable_events: false` sends `safety_alert` Vision Events **with the camera picture** to Roboflow, at most one every 10 s while an alert lasts. The use case ID (`solution` in the Workflow) belongs to the original workspace |
 | `configs/zones.yaml` | the safety zone; the page's *Edit zone* writes this file |
 
 ## Tests and evaluation
@@ -52,7 +66,8 @@ start downloads the model weights, which takes about a minute.
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-Tests in `test_workflow.py` need the running server and are skipped without it; some also need the test images
+Tests in `test_workflow.py` and the scripts in `evaluation/` need a running server without the app. Start it inside WSL2 with
+`ONECAM_IDLE_EXIT_S=0 bash deploy/edge/start_edge_server.sh`. The tests are skipped without it; some also need the test images
 (`ONECAM_DATA_DIR`), which are not in the repository. Expected folders, each with `images/` and `labels/`: `people/test`,
 `hands_dirty/test` and `v5/test` (the enlarged test split). The evaluation commands are at the top of each file in `evaluation/`.
 
@@ -61,7 +76,7 @@ Tests in `test_workflow.py` need the running server and are skipped without it; 
 | Symptom | What to do |
 |---|---|
 | NO CAMERA SIGNAL | check `camera.index`, and that no other program holds the camera |
-| INFERENCE OFFLINE | run `deploy\start.ps1`; the app reconnects by itself |
+| INFERENCE OFFLINE or SERVER FAILED | the app starts the server again by itself; if it keeps failing, see `runtime\logs\app.err.log` |
 | Server does not start | run `bash deploy/edge/start_edge_server.sh` inside WSL2 to see the error |
 | Barcode shows UNREADABLE | hold it closer and flatter, without glare |
 | About 5 FPS | the camera is sending uncompressed video; it must support MJPG at 1280x720 |

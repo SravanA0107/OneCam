@@ -47,13 +47,28 @@ read. Those are shown as UNREADABLE; a value appears only when the decoder retur
 | `app/camera.py`, `app/frames.py`, `app/inference.py` | a USB camera on Windows with reconnect, and a newest-frame-only loop so delay never builds up |
 | `app/results.py` | writes each decoded value above its box, only if it was read inside that box; native label blocks cannot label a box with another block's output |
 | `app/smoothing.py` | the alert is raised on the first frame and cleared after 1 s without anyone in the zone; the hand verdict is a 1.5 s majority vote, where a dirt mark inside a hand box also counts as dirty |
-| `app/server.py`, `app/static/` | the operator page: live view, status, confidence, zone editor |
+| `app/server.py`, `app/static/` | the operator page: start, stop, live view, status, confidence, zone editor |
+| `app/edge.py` | starts the Inference server with a session and stops it afterwards |
+
+## Session lifecycle
+
+The app is idle until the page sends an explicit start. A session then owns three things: the camera thread, the inference
+loop and the Inference server process. It ends on Stop, or when no page has sent a heartbeat for 8 s (3 s after a page says
+that it is closing, which leaves time for a reload).
+
+- The heartbeat runs in a Web Worker, because browsers slow down the timers of hidden pages.
+- The camera is always released by the thread that opened it, also if Stop arrives while it is still opening.
+- The server process is stopped rather than only unloading the model, because an idle CUDA process keeps GPU memory.
+- `deploy/edge/serve_app.py` exits after 60 s without a request, in case the app is killed.
+
+`tests/test_lifecycle.py` covers this with fakes, and `evaluation/lifecycle_test.py` with the real camera and GPU.
 
 ## Failure behaviour
 
 Stale results are never shown as live. The rules are tested in `tests/test_app.py` and `tests/test_sessions.py`.
 
-- An inference error clears the result at once. The page shows the raw feed with INFERENCE OFFLINE and retries.
+- An inference error clears the result at once. The page shows the raw feed with INFERENCE OFFLINE, and the app retries. If
+  the server process has ended, the app starts it again.
 - A result from a picture older than 2 s is not shown as live.
 - A camera error clears the view, the detections and the zone status, then the app reconnects. If the driver blocks
   instead of failing, the camera is shown as disconnected after 3 s, until the driver responds again.

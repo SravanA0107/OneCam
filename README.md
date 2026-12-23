@@ -55,9 +55,11 @@ private model. [Setup guide](docs/SETUP.md)
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File deploy\start.ps1
-start http://127.0.0.1:8600
-powershell -ExecutionPolicy Bypass -File deploy\stop.ps1
 ```
+
+This opens the page with the camera **off**. Press **Start camera**; detection follows in under a minute. **Stop camera**,
+closing the page or a browser crash turns the camera off and frees the GPU within seconds.
+[Camera and privacy](docs/SETUP.md#camera-and-privacy)
 
 Printable test labels are in `assets/barcodes/`; print them at 100% size.
 

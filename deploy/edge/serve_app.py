@@ -2,8 +2,18 @@
 
 Builds the same FastAPI app as the official server image. Started by start_edge_server.sh; binds to loopback only,
 because the server has no authentication of its own.
+
+Exits by itself after ONECAM_IDLE_EXIT_S seconds without a request (default 60, 0 = never), so it cannot keep the GPU if
+the app is killed. The app polls it during a session.
 """
+import ctypes
 import os
+import signal
+import threading
+import time
+
+# No core dumps of this process: they would contain camera pictures. PR_SET_DUMPABLE = 4.
+ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)
 
 from engine_sessions import EngineSessions
 from inference.core.interfaces.http import http_api as _api
@@ -17,8 +27,8 @@ model_manager = ModelManager(model_registry=model_registry)
 interface = HttpInterface(model_manager)
 app = interface.app
 
-# POST /workflows/run_stateful: same request, response, key handling and usage reporting as POST /workflows/run (which is unchanged), but block
-# state survives between the frames of one video_identifier. See engine_sessions.py.
+# POST /workflows/run_stateful: same request, response, key handling and usage reporting as POST /workflows/run (which is
+# unchanged), but block state survives between the frames of one video_identifier. See engine_sessions.py.
 
 
 def _build_engine(specification: dict, api_key):
@@ -52,3 +62,32 @@ def run_stateful(workflow_request: _api.WorkflowSpecificationInferenceRequest):
 
 
 app.router.routes.insert(0, app.router.routes.pop())  # ahead of the package's catch-all routes
+
+
+class IdleExit:
+    """ASGI wrapper that ends the process when nobody has used the server for a while."""
+
+    def __init__(self, inner, limit_s: float) -> None:
+        self.inner, self.limit_s, self.busy, self.last = inner, limit_s, 0, time.monotonic()
+        if limit_s > 0:
+            threading.Thread(target=self._watch, daemon=True).start()
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.inner(scope, receive, send)
+        self.busy += 1
+        try:
+            await self.inner(scope, receive, send)
+        finally:
+            self.busy -= 1
+            self.last = time.monotonic()
+
+    def _watch(self) -> None:
+        while self.busy or time.monotonic() - self.last < self.limit_s:
+            time.sleep(2)
+        os.kill(os.getpid(), signal.SIGTERM)
+        time.sleep(10)
+        os._exit(0)
+
+
+app = IdleExit(app, float(os.environ.get("ONECAM_IDLE_EXIT_S", "60")))

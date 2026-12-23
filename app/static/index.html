@@ -18,10 +18,16 @@
 </header>
 
 <main id="stage">
-  <img id="feed" src="/stream.mjpg" alt="Camera feed">
+  <img id="feed" class="hidden" alt="Camera feed">
   <canvas id="editor"></canvas>
   <div id="alert" class="hidden">SAFETY ALERT<small id="alertSub"></small></div>
   <div id="notice" class="hidden"></div>
+  <div id="off" class="hidden">
+    <h1>Camera is off</h1>
+    <p id="offText"></p>
+    <button id="startBtn" type="button">Start camera</button>
+    <p class="dim">The camera turns off when you press Stop or close this page. No pictures are saved.</p>
+  </div>
   <aside id="side">
     <div id="handChip" class="chip hidden"></div>
     <section id="decodedBox" class="hidden">
@@ -33,7 +39,7 @@
 </main>
 
 <footer id="controls">
-  <button id="runBtn" type="button">Stop</button>
+  <button id="stopBtn" type="button" class="hidden">&#9632; Stop camera</button>
   <label class="conf">Confidence <input id="conf" type="range" min="0.05" max="0.95" step="0.05"> <b id="confVal">-</b></label>
   <span class="spacer"></span>
   <span class="dim" id="peopleText"></span>

@@ -1,21 +1,47 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
-let state = null, editing = false, draft = [], confDragging = false;
+let state = null, startError = false, editing = false, draft = [], confDragging = false;
 let frameW = 1280, frameH = 720;
+
+// ---- this page keeps the session alive; without its heartbeat the app turns the camera off ----
+const page = (() => { // kept over a reload, new for every tab
+  let id = sessionStorage.getItem("page");
+  if (!id) { id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""); sessionStorage.setItem("page", id); }
+  return id;
+})();
+new Worker("/static/heartbeat.js").postMessage(page);
+window.addEventListener("pagehide", () =>
+  navigator.sendBeacon("/api/leave", new Blob([JSON.stringify({ page })], { type: "application/json" })));
+window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); }); // restored by the Back button
 
 async function post(body) {
   const r = await fetch("/api/control", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error(await r.text());
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
   state = await r.json(); render();
 }
 
 function dot(el, cls) { el.className = "dot " + cls; }
 
+function showFeed(on) { // the stream is only open during a session
+  const f = $("feed");
+  if (on === !f.classList.contains("hidden")) return;
+  f.classList.toggle("hidden", !on);
+  if (on) f.src = "/stream.mjpg?t=" + Date.now(); else f.removeAttribute("src");
+}
+
 function render() {
   const s = state; if (!s) return;
+  const active = s.session.active;
+  if (!active && editing) setEditing(false);
+  showFeed(active);
+  $("off").classList.toggle("hidden", active);
+  $("stopBtn").classList.toggle("hidden", !active);
+  $("editBtn").disabled = !active;
+  if (!active && !startError) $("offText").textContent = !s.session.camera_released ? "Waiting for the camera driver to close\u2026"
+    : s.session.stop_reason === "page closed" ? "It was turned off because no OneCam page was open." : "";
   [frameW, frameH] = s.camera.resolution;
   const cam = s.camera.status, inf = s.inference;
-  dot($("camDot"), cam === "CONNECTED" ? "ok" : "bad");
+  dot($("camDot"), cam === "CONNECTED" ? "ok" : cam === "OFF" ? "" : "bad");
   $("camText").textContent = "Camera " + cam.toLowerCase();
   const infCls = { ONLINE: "ok", WAITING: "warn", STARTING: "warn", OFFLINE: "bad", STOPPED: "" }[inf.status] ?? "";
   dot($("infDot"), infCls);
@@ -23,12 +49,12 @@ function render() {
   $("modelText").textContent = (inf.models.join(", ") || "-") + "  \u00b7  " + inf.workflow;
   $("fps").textContent = s.live ? inf.fps.toFixed(1) : "-";
   $("lat").textContent = s.live && inf.latency_ms != null ? Math.round(inf.latency_ms) + " ms" : "-";
-  $("runBtn").textContent = inf.running ? "Stop" : "Start";
   if (!confDragging) { $("conf").value = inf.confidence; $("confVal").textContent = inf.confidence.toFixed(2); }
 
   let notice = "";
-  if (cam !== "CONNECTED") notice = "CAMERA " + cam;
-  else if (!inf.running) notice = "INFERENCE STOPPED";
+  if (!active) notice = "";
+  else if (cam !== "CONNECTED") notice = "CAMERA " + cam;
+  else if (inf.status === "STARTING") notice = inf.error ? "INFERENCE SERVER FAILED \u2014 RETRYING" : "STARTING INFERENCE \u2014 UP TO A MINUTE";
   else if (inf.status === "OFFLINE") notice = "INFERENCE OFFLINE \u2014 RAW FEED";
   else if (!s.live) notice = "WAITING FOR INFERENCE";
   $("notice").textContent = notice;
@@ -63,15 +89,18 @@ function render() {
 async function poll() {
   try { const r = await fetch("/api/state", { cache: "no-store" }); state = await r.json(); render(); }
   catch (e) { // never leave the last alert or values on screen
-    if (state) { state.live = false; render(); }
+    if (state) { state.live = false; state.session.active = false; render(); }
+    $("off").classList.add("hidden");
     dot($("camDot"), "bad"); dot($("infDot"), "bad"); $("infText").textContent = "App unreachable";
     $("notice").textContent = "APP UNREACHABLE"; $("notice").classList.remove("hidden");
   }
-  setTimeout(poll, 250);
+  setTimeout(poll, state && state.session.active ? 250 : 1000);
 }
 
 // ---- stream watchdog: reconnect the MJPEG if the server restarted ----
-$("feed").addEventListener("error", () => setTimeout(() => { $("feed").src = "/stream.mjpg?t=" + Date.now(); }, 1000));
+$("feed").addEventListener("error", () => setTimeout(() => {
+  if (!$("feed").classList.contains("hidden")) $("feed").src = "/stream.mjpg?t=" + Date.now();
+}, 1000));
 
 // ---- zone editor ----
 const cv = $("editor"), ctx = cv.getContext("2d");
@@ -122,7 +151,17 @@ $("saveBtn").onclick = async () => {
 document.addEventListener("keydown", (e) => { if (editing && e.key === "Escape") setEditing(false); });
 
 // ---- controls ----
-$("runBtn").onclick = () => post({ action: state && state.inference.running ? "stop" : "start" });
+$("startBtn").onclick = async () => {
+  $("startBtn").disabled = true; startError = false; $("offText").textContent = "Turning the camera on\u2026";
+  try { await post({ action: "start", page }); }
+  catch (e) { startError = true; $("offText").textContent = "Could not start: " + e.message; }
+  $("startBtn").disabled = false;
+};
+$("stopBtn").onclick = async () => {
+  $("stopBtn").disabled = true;
+  try { await post({ action: "stop" }); } catch (e) { alert("Stop failed: " + e.message); }
+  $("stopBtn").disabled = false;
+};
 $("conf").addEventListener("input", (e) => { confDragging = true; $("confVal").textContent = (+e.target.value).toFixed(2); });
 $("conf").addEventListener("change", async (e) => { confDragging = false; await post({ action: "confidence", value: +e.target.value }); });
 

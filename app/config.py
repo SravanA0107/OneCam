@@ -18,6 +18,7 @@ class Config:
     port: int = 8600
     camera: dict[str, Any] = field(default_factory=dict)
     inference: dict[str, Any] = field(default_factory=dict)
+    session: dict[str, Any] = field(default_factory=dict)
     metrics_window: int = 30
     zones_file: Path = REPO_ROOT / "configs" / "zones.yaml"
     inference_url: str = "http://127.0.0.1:9001"
@@ -48,6 +49,7 @@ def load_config(path: str | Path | None = None) -> Config:
         port=int(srv.get("port", 8600)),
         camera=raw.get("camera", {}),
         inference=inf,
+        session=raw.get("session") or {},
         metrics_window=int(raw.get("metrics", {}).get("window", 30)),
         zones_file=_resolve(raw.get("zones_file", "configs/zones.yaml")),
         inference_url=os.environ.get("INFERENCE_URL", "http://127.0.0.1:9001").rstrip("/"),

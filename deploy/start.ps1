@@ -1,26 +1,11 @@
-# Start OneCam: the self-hosted Roboflow Inference server (WSL2) if needed, then the operator app.
+# Start the OneCam app and open its page. The camera stays off until you press Start on the page; the app then starts the
+# Inference server by itself. -NoBrowser: do not open the page.
+param([switch]$NoBrowser)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\common.ps1"
-$InferenceUrl = Get-InferenceUrl
 $Logs = Join-Path $Repo "runtime\logs"
 New-Item -ItemType Directory -Force $Logs | Out-Null
 
-# 1. Inference server
-if (Test-Url "$InferenceUrl/info") { Write-Host "Inference server already running at $InferenceUrl" }
-else {
-    Write-Host "Starting Roboflow Inference server (WSL2)..."
-    $winPath = Join-Path $PSScriptRoot "edge\start_edge_server.sh"
-    $edgeScript = (wsl.exe -e wslpath -a ($winPath -replace '\\', '/')).Trim()
-    # wsl.exe stays alive (hidden) as the client that keeps the WSL2 instance and the server running.
-    Start-Process wsl.exe -WindowStyle Hidden -ArgumentList "-e bash `"$edgeScript`""
-    $ok = $false
-    foreach ($i in 1..90) { Start-Sleep 2; if (Test-Url "$InferenceUrl/info") { $ok = $true; break } }
-    if (-not $ok) { throw "Inference server did not become healthy at $InferenceUrl (see docs/SETUP.md, Troubleshooting)" }
-}
-$info = Invoke-RestMethod "$InferenceUrl/info" -TimeoutSec 5
-Write-Host "Inference healthy: $($info.name) $($info.version)"
-
-# 2. Operator app
 if (Get-AppProcess) { Write-Host "OneCam app already running" }
 else {
     if (Get-NetTCPConnection -LocalPort $AppPort -State Listen -ErrorAction SilentlyContinue) {
@@ -35,4 +20,5 @@ else {
     foreach ($i in 1..40) { Start-Sleep 1; if (Test-Url "$AppUrl/health") { $ok = $true; break } }
     if (-not $ok) { throw "OneCam app did not become healthy at $AppUrl (see runtime\logs\app.err.log)" }
 }
-Write-Host "OneCam ready: $AppUrl"
+Write-Host "OneCam ready: $AppUrl  (camera off until you press Start)"
+if (-not $NoBrowser) { Start-Process $AppUrl }

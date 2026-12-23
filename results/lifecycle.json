@@ -1,0 +1,377 @@
+{
+ "idle": {
+  "camera_in_use": false,
+  "gpu_mib": 13,
+  "app": {
+   "cpu_s": 1.109375,
+   "memory_mib": 87,
+   "threads": 7,
+   "handles": 337
+  }
+ },
+ "cycles": [
+  {
+   "ended_by": "Stop",
+   "camera_on_s": 0.0,
+   "live_s": 16.3,
+   "gpu_mib_live": 461,
+   "camera_off_s": 0.3,
+   "gpu_free_s": 1.3,
+   "gpu_mib_after": 13,
+   "app": {
+    "cpu_s": 3.296875,
+    "memory_mib": 94,
+    "threads": 24,
+    "handles": 582
+   }
+  },
+  {
+   "ended_by": "heartbeats end",
+   "camera_on_s": 0.0,
+   "live_s": 15.8,
+   "gpu_mib_live": 513,
+   "camera_off_s": 7.2,
+   "gpu_free_s": 8.1,
+   "gpu_mib_after": 13,
+   "app": {
+    "cpu_s": 6.75,
+    "memory_mib": 95,
+    "threads": 24,
+    "handles": 582
+   }
+  },
+  {
+   "ended_by": "Stop",
+   "camera_on_s": 0.0,
+   "live_s": 15.6,
+   "gpu_mib_live": 493,
+   "camera_off_s": 0.3,
+   "gpu_free_s": 1.2,
+   "gpu_mib_after": 13,
+   "app": {
+    "cpu_s": 8.875,
+    "memory_mib": 94,
+    "threads": 24,
+    "handles": 581
+   }
+  },
+  {
+   "ended_by": "heartbeats end",
+   "camera_on_s": 0.0,
+   "live_s": 15.7,
+   "gpu_mib_live": 461,
+   "camera_off_s": 7.2,
+   "gpu_free_s": 8.2,
+   "gpu_mib_after": 13,
+   "app": {
+    "cpu_s": 12.765625,
+    "memory_mib": 96,
+    "threads": 24,
+    "handles": 583
+   }
+  },
+  {
+   "ended_by": "Stop",
+   "camera_on_s": 0.0,
+   "live_s": 16.6,
+   "gpu_mib_live": 493,
+   "camera_off_s": 0.3,
+   "gpu_free_s": 1.3,
+   "gpu_mib_after": 13,
+   "app": {
+    "cpu_s": 14.875,
+    "memory_mib": 95,
+    "threads": 24,
+    "handles": 583
+   }
+  },
+  {
+   "ended_by": "heartbeats end",
+   "camera_on_s": 0.0,
+   "live_s": 15.5,
+   "gpu_mib_live": 461,
+   "camera_off_s": 7.4,
+   "gpu_free_s": 8.4,
+   "gpu_mib_after": 13,
+   "app": {
+    "cpu_s": 18.625,
+    "memory_mib": 96,
+    "threads": 23,
+    "handles": 583
+   }
+  }
+ ],
+ "run": {
+  "minutes": 2.0,
+  "fps_median": 8.84,
+  "latency_ms_median": 141.0,
+  "cpu_cores_app": 0.24,
+  "cpu_cores_server": 0.95,
+  "live_right_after_server_kill": false,
+  "recovery_s": 26.1,
+  "samples": [
+   {
+    "t_s": 0.0,
+    "server_run": 1,
+    "live": true,
+    "fps": 9.01,
+    "latency_ms": 156.0,
+    "gpu_mib": 815,
+    "app": {
+     "cpu_s": 22.1875,
+     "memory_mib": 132,
+     "threads": 34,
+     "handles": 684
+    },
+    "server": {
+     "cpu_s": 23,
+     "memory_mib": 2189
+    }
+   },
+   {
+    "t_s": 6.7,
+    "server_run": 1,
+    "live": true,
+    "fps": 8.8,
+    "latency_ms": 141.0,
+    "gpu_mib": 849,
+    "app": {
+     "cpu_s": 23.40625,
+     "memory_mib": 135,
+     "threads": 34,
+     "handles": 682
+    },
+    "server": {
+     "cpu_s": 29,
+     "memory_mib": 2194
+    }
+   },
+   {
+    "t_s": 13.3,
+    "server_run": 1,
+    "live": true,
+    "fps": 8.36,
+    "latency_ms": 141.0,
+    "gpu_mib": 849,
+    "app": {
+     "cpu_s": 24.90625,
+     "memory_mib": 135,
+     "threads": 34,
+     "handles": 682
+    },
+    "server": {
+     "cpu_s": 35,
+     "memory_mib": 2194
+    }
+   },
+   {
+    "t_s": 19.9,
+    "server_run": 1,
+    "live": true,
+    "fps": 8.75,
+    "latency_ms": 141.0,
+    "gpu_mib": 849,
+    "app": {
+     "cpu_s": 26.453125,
+     "memory_mib": 135,
+     "threads": 34,
+     "handles": 684
+    },
+    "server": {
+     "cpu_s": 42,
+     "memory_mib": 2195
+    }
+   },
+   {
+    "t_s": 26.4,
+    "server_run": 1,
+    "live": true,
+    "fps": 8.51,
+    "latency_ms": 148.5,
+    "gpu_mib": 849,
+    "app": {
+     "cpu_s": 28.0,
+     "memory_mib": 135,
+     "threads": 31,
+     "handles": 683
+    },
+    "server": {
+     "cpu_s": 48,
+     "memory_mib": 2195
+    }
+   },
+   {
+    "t_s": 33.0,
+    "server_run": 1,
+    "live": true,
+    "fps": 7.93,
+    "latency_ms": 141.0,
+    "gpu_mib": 849,
+    "app": {
+     "cpu_s": 29.390625,
+     "memory_mib": 135,
+     "threads": 31,
+     "handles": 683
+    },
+    "server": {
+     "cpu_s": 54,
+     "memory_mib": 2195
+    }
+   },
+   {
+    "t_s": 39.5,
+    "server_run": 1,
+    "live": true,
+    "fps": 8.84,
+    "latency_ms": 156.0,
+    "gpu_mib": 849,
+    "app": {
+     "cpu_s": 31.265625,
+     "memory_mib": 135,
+     "threads": 31,
+     "handles": 683
+    },
+    "server": {
+     "cpu_s": 61,
+     "memory_mib": 2195
+    }
+   },
+   {
+    "t_s": 46.1,
+    "server_run": 1,
+    "live": true,
+    "fps": 9.05,
+    "latency_ms": 140.0,
+    "gpu_mib": 849,
+    "app": {
+     "cpu_s": 33.171875,
+     "memory_mib": 132,
+     "threads": 31,
+     "handles": 683
+    },
+    "server": {
+     "cpu_s": 67,
+     "memory_mib": 2195
+    }
+   },
+   {
+    "t_s": 52.7,
+    "server_run": 1,
+    "live": true,
+    "fps": 8.84,
+    "latency_ms": 141.0,
+    "gpu_mib": 849,
+    "app": {
+     "cpu_s": 34.71875,
+     "memory_mib": 135,
+     "threads": 31,
+     "handles": 683
+    },
+    "server": {
+     "cpu_s": 73,
+     "memory_mib": 2195
+    }
+   },
+   {
+    "t_s": 59.2,
+    "server_run": 1,
+    "live": true,
+    "fps": 8.76,
+    "latency_ms": 141.0,
+    "gpu_mib": 849,
+    "app": {
+     "cpu_s": 36.4375,
+     "memory_mib": 135,
+     "threads": 31,
+     "handles": 683
+    },
+    "server": {
+     "cpu_s": 79,
+     "memory_mib": 2195
+    }
+   },
+   {
+    "t_s": 96.9,
+    "server_run": 2,
+    "live": true,
+    "fps": 8.88,
+    "latency_ms": 141.0,
+    "gpu_mib": 787,
+    "app": {
+     "cpu_s": 42.15625,
+     "memory_mib": 140,
+     "threads": 31,
+     "handles": 685
+    },
+    "server": {
+     "cpu_s": 22,
+     "memory_mib": 2197
+    }
+   },
+   {
+    "t_s": 103.3,
+    "server_run": 2,
+    "live": true,
+    "fps": 8.84,
+    "latency_ms": 141.0,
+    "gpu_mib": 849,
+    "app": {
+     "cpu_s": 43.765625,
+     "memory_mib": 140,
+     "threads": 31,
+     "handles": 685
+    },
+    "server": {
+     "cpu_s": 28,
+     "memory_mib": 2202
+    }
+   },
+   {
+    "t_s": 109.7,
+    "server_run": 2,
+    "live": true,
+    "fps": 9.05,
+    "latency_ms": 148.0,
+    "gpu_mib": 849,
+    "app": {
+     "cpu_s": 45.0625,
+     "memory_mib": 140,
+     "threads": 31,
+     "handles": 684
+    },
+    "server": {
+     "cpu_s": 34,
+     "memory_mib": 2203
+    }
+   },
+   {
+    "t_s": 116.1,
+    "server_run": 2,
+    "live": true,
+    "fps": 8.92,
+    "latency_ms": 140.5,
+    "gpu_mib": 849,
+    "app": {
+     "cpu_s": 46.75,
+     "memory_mib": 140,
+     "threads": 29,
+     "handles": 681
+    },
+    "server": {
+     "cpu_s": 41,
+     "memory_mib": 2203
+    }
+   }
+  ]
+ },
+ "after": {
+  "gpu_free_s": 0.7,
+  "camera_in_use": false,
+  "app": {
+   "cpu_s": 47.796875,
+   "memory_mib": 101,
+   "threads": 20,
+   "handles": 584
+  }
+ }
+}
