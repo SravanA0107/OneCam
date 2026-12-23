@@ -92,8 +92,21 @@ GTX 1650 4 GB laptop, live 1280x720 camera, full Workflow.
 | Memory while live | app 140 MB, server 2.2 GB, GPU 849 MiB |
 | App after six cycles | the same threads, handles and memory as after the first, within 2 MB |
 
-Separate manual checks with Edge: closing the tab released the camera after 3.7 s, and killing the browser after 8.7 s. When the
-app itself was killed, the camera was free at once and the GPU after 62 s. In a hidden window for 6.5 minutes, detection kept
+`launcher.json`, from `evaluation/launcher_test.py`: `Start_OneCam.bat` with a real Chrome, one run per case. Seconds until each
+part was gone:
+
+| | Camera | Inference server | App |
+|---|---|---|---|
+| Last tab closed during detection | 3.6 | 4.6 | 8.6 |
+| Browser killed | 6.2 | 7.2 | 12.3 |
+| Tab closed while the server was still starting | 4.3 | 4.3 | 8.5 |
+| App killed | 2.1 | 3.1 | 2.5 |
+
+GPU memory was free within 15 s in every case. Four refreshes and closing one of two tabs left the session running. Launching
+again before, during and after the shutdown always gave a working app. An unrelated WSL2 process named like an Inference server
+was not touched.
+
+Separate manual check, made before the launcher was added. In a hidden window for 6.5 minutes, detection kept
 running and memory stayed flat. In that time the app made no connection to another machine. The server's largest single
 connection to Roboflow's services sent 6 kB, too little for camera pictures, and no picture file was written in WSL2.
 

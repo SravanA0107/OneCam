@@ -31,12 +31,11 @@ Set `camera.index` in `configs/app.yaml`: 1 is a USB camera next to a built-in o
 
 ## 3. Run
 
-```powershell
-powershell -ExecutionPolicy Bypass -File deploy\start.ps1
-```
+Double-click `Start_OneCam.bat`. It starts the app in the background and opens http://127.0.0.1:8600 in the default browser.
+Press **Start camera** on the page: the app opens the camera and starts the Inference server. The very first start also
+downloads the model weights.
 
-This starts the app and opens http://127.0.0.1:8600. Press **Start camera** on the page: the app opens the camera and starts
-the Inference server. The very first start also downloads the model weights. `deploy\stop.ps1` ends everything.
+Close the last OneCam tab and everything ends by itself. Double-clicking again while OneCam runs only opens another tab.
 
 ## Camera and privacy
 
@@ -44,8 +43,10 @@ the Inference server. The very first start also downloads the model weights. `de
 - The page sends a heartbeat every 2 s. The camera, the Inference server and its GPU memory are released on **Stop
   camera**, 3 to 4 s after the page is closed, or 8 to 9 s after the browser crashes or freezes. Any open OneCam page keeps
   the session alive, also a hidden one.
-- The idle app exits after 10 minutes without an open page. If the app itself is killed, Windows closes the camera and the
-  Inference server exits after a minute without requests. The times are set under `session` in `configs/app.yaml`.
+- The app itself exits 5 s after that, or after a minute if no page ever opened. If the app is killed, Windows closes the
+  camera and the Inference server ends with it. The times are set under `session` in `configs/app.yaml`.
+- OneCam stops only the Inference server that it started. Other programs in WSL2 are not touched, and WSL2 is never shut
+  down; Windows suspends it by itself when nothing uses it.
 - No picture is written to disk, and core dumps of the server are disabled. Pictures go from the app to the Inference
   server on the same machine, and not further. Only the optional Vision Events, off by default, send pictures to Roboflow.
 - The Inference server does contact Roboflow to check the API key, to fetch the model and to report usage counts. Its
@@ -75,8 +76,9 @@ Tests in `test_workflow.py` and the scripts in `evaluation/` need a running serv
 
 | Symptom | What to do |
 |---|---|
+| ONECAM IS NOT RUNNING | the page outlived the app, for example because the browser had suspended the tab; run `Start_OneCam.bat` again |
 | NO CAMERA SIGNAL | check `camera.index`, and that no other program holds the camera |
-| INFERENCE OFFLINE or SERVER FAILED | the app starts the server again by itself; if it keeps failing, see `runtime\logs\app.err.log` |
+| INFERENCE OFFLINE or SERVER FAILED | the app starts the server again by itself; if it keeps failing, see `runtime\logs\app.log` |
 | Server does not start | run `bash deploy/edge/start_edge_server.sh` inside WSL2 to see the error |
 | Barcode shows UNREADABLE | hold it closer and flatter, without glare |
 | About 5 FPS | the camera is sending uncompressed video; it must support MJPG at 1280x720 |

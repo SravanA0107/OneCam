@@ -53,12 +53,11 @@ between frames, because the standard HTTP route resets the trackers on every req
 You need Windows 11 with WSL2, an NVIDIA GPU, Python 3.11, a USB camera, and a Roboflow API key with access to the
 private model. [Setup guide](docs/SETUP.md)
 
-```powershell
-powershell -ExecutionPolicy Bypass -File deploy\start.ps1
-```
+Double-click **`Start_OneCam.bat`**. It opens the page in your browser with the camera **off**. Press **Start camera**;
+detection follows in under a minute.
 
-This opens the page with the camera **off**. Press **Start camera**; detection follows in under a minute. **Stop camera**,
-closing the page or a browser crash turns the camera off and frees the GPU within seconds.
+There is nothing to stop: close the last OneCam tab and the camera, the Inference server and the app shut down within
+seconds. A refresh keeps everything running, and a browser crash shuts it down too.
 [Camera and privacy](docs/SETUP.md#camera-and-privacy)
 
 Printable test labels are in `assets/barcodes/`; print them at 100% size.
@@ -69,7 +68,8 @@ Printable test labels are in `assets/barcodes/`; print them at 100% size.
 |---|---|
 | `app/` | camera, inference loop, result handling, operator page |
 | `workflows/onecam_unified.json` | the Workflow |
-| `deploy/` | start and stop scripts, Inference server with the stateful route |
+| `Start_OneCam.bat` | the launcher |
+| `deploy/edge/` | Inference server with the stateful route |
 | `evaluation/`, `results/` | evaluation scripts and their recorded output |
 | `tests/` | `python -m pytest -q`; most need no camera, GPU or network |
 

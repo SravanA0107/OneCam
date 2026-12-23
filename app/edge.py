@@ -10,7 +10,6 @@ from urllib.parse import urlparse
 
 log = logging.getLogger("onecam.edge")
 SCRIPT = Path(__file__).resolve().parent.parent / "deploy" / "edge" / "start_edge_server.sh"
-PATTERN = "uvicorn serve_app:app"
 LOCAL = ("127.0.0.1", "localhost")
 _HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -26,8 +25,8 @@ class NoServer:
 
 
 class WslServer:
-    """Only stops a server it started itself. If this app is killed, the server notices that no requests arrive
-    and exits by itself (see deploy/edge/serve_app.py)."""
+    """Owns the server through a pipe: the server runs until its stdin closes. stop() closes it, and Windows does the same
+    if this app crashes or is killed. So no process is ever searched by name, and other servers in WSL2 are safe."""
 
     def __init__(self, script: Path = SCRIPT) -> None:
         self.script = script
@@ -44,30 +43,26 @@ class WslServer:
                 code, self._proc = self._proc.returncode, None
                 self._fails += 1
                 raise RuntimeError(f"the Inference server ended (exit code {code}, attempt {self._fails}); "
-                                   "see runtime/logs/app.err.log")
+                                   "see runtime/logs/app.log")
             path = subprocess.run(["wsl.exe", "-e", "wslpath", "-a", str(self.script).replace("\\", "/")],
                                   capture_output=True, text=True, timeout=60, creationflags=_HIDDEN,
                                   stdin=subprocess.DEVNULL).stdout.strip()
             if not path:
                 raise RuntimeError("WSL2 is not available")
-            self._proc = subprocess.Popen(["wsl.exe", "-e", "bash", path], creationflags=_HIDDEN,
-                                          stdin=subprocess.DEVNULL)
+            self._proc = subprocess.Popen(["wsl.exe", "-e", "bash", path, "--owned"], creationflags=_HIDDEN,
+                                          stdin=subprocess.PIPE)
 
     def stop(self) -> None:
         with self._lock:
             proc, self._proc, self._fails = self._proc, None, 0
-            if proc is None or proc.poll() is not None:
+            if proc is None:
                 return
-            for signal, wait in (("-TERM", 8), ("-KILL", 5)):
-                try:
-                    subprocess.run(["wsl.exe", "-e", "pkill", signal, "-f", PATTERN], timeout=20,
-                                   creationflags=_HIDDEN, stdin=subprocess.DEVNULL)
-                    proc.wait(wait)
-                    return
-                except subprocess.TimeoutExpired:
-                    continue
-            log.warning("Inference server did not stop in time")
-            proc.kill()
+            proc.stdin.close()
+            try:
+                proc.wait(20)  # the script gives the server 8 s, then kills it
+            except subprocess.TimeoutExpired:
+                log.warning("Inference server did not stop in time")
+                proc.kill()
 
 
 def make_server(url: str, managed: bool):

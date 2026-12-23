@@ -59,9 +59,14 @@ that it is closing, which leaves time for a reload).
 - The heartbeat runs in a Web Worker, because browsers slow down the timers of hidden pages.
 - The camera is always released by the thread that opened it, also if Stop arrives while it is still opening.
 - The server process is stopped rather than only unloading the model, because an idle CUDA process keeps GPU memory.
-- `deploy/edge/serve_app.py` exits after 60 s without a request, in case the app is killed.
+- The app owns the Inference server through a pipe: `start_edge_server.sh --owned` runs until its stdin closes. Windows closes
+  the pipe when the app ends in any way, so a killed app leaves no server behind, and no process is searched by name.
+- 5 s after the last page is gone the app exits. It counts checks instead of clock time, so a laptop that wakes from sleep
+  does not lose its open page. The launcher (`app/launch.py`) announces a page first; an app that is already closing refuses,
+  and the launcher then starts a new one.
 
-`tests/test_lifecycle.py` covers this with fakes, and `evaluation/lifecycle_test.py` with the real camera and GPU.
+`tests/test_lifecycle.py` covers this with fakes and `tests/test_launch.py` with real app processes.
+`evaluation/launcher_test.py` runs the launcher with a real browser, camera, GPU and WSL2.
 
 ## Failure behaviour
 

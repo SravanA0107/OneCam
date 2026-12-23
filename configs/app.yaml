@@ -32,7 +32,8 @@ inference:
 session:
   page_timeout_s: 8.0     # no heartbeat from any page for this long: stop everything (crashed or frozen browser)
   leave_grace_s: 3.0      # after a tab is closed; long enough for a reload to keep the session
-  exit_after_min: 10      # the idle app exits when no page has been open for this long; 0 = never
+  exit_after_s: 5.0       # the app exits this long after the last page is gone
+  first_page_s: 60.0      # how long a new app waits for its first page
 
 metrics:
   window: 30              # frames used for median latency / FPS

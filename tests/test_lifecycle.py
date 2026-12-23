@@ -80,10 +80,11 @@ def until(condition, seconds=5.0):
 
 @pytest.fixture
 def rig(tmp_path):
-    def build(page_timeout=30.0, leave_grace=0.2, open_delay=0.0, exit_after_min=0):
+    def build(page_timeout=30.0, leave_grace=0.2, open_delay=0.0, exit_after=5.0, first_page=0.0):
         device, server, frames = Device(open_delay), Server(), LatestFrame()
         cfg = Config(zones_file=tmp_path / "z.yaml", inference={"info_poll_s": 0.05}, session={
-            "page_timeout_s": page_timeout, "leave_grace_s": leave_grace, "exit_after_min": exit_after_min})
+            "page_timeout_s": page_timeout, "leave_grace_s": leave_grace,
+            "exit_after_s": exit_after, "first_page_s": first_page})
         oc = OneCam(cfg, camera=CameraWorker(device, frames), client=Client(server), frames=frames, server=server)
         made.append(oc)
         oc.start()
@@ -200,14 +201,42 @@ def test_app_exit_during_a_session_releases_everything(rig):
     assert off(oc, device, server)
 
 
-def test_idle_app_exits_only_when_unused(rig):
-    oc, *_ = rig(exit_after_min=0.5 / 60)
-    called = threading.Event()
-    with LiveServer(create_app(oc.cfg, onecam=oc, on_idle=called.set)):
+def test_app_exits_after_its_last_page_and_not_before(rig):
+    oc, device, server = rig(exit_after=0.5, first_page=30.0)
+    unused = threading.Event()
+    with LiveServer(create_app(oc.cfg, onecam=oc, on_unused=unused.set)) as c:
+        assert not unused.wait(1)  # the browser is still loading the first page
+        oc.heartbeat(PAGE)
+        oc.heartbeat("page-0002")
         oc.start_session(PAGE)
-        assert not called.wait(1.5)
-        oc.stop_session("stopped")
-        assert called.wait(3)
+        assert until(lambda: oc.state()["live"])
+        oc.leave(PAGE)
+        assert not unused.wait(1.2) and oc.active  # the second page is still open
+        oc.leave("page-0002")
+        assert unused.wait(4)
+        assert device.in_use == 0 and until(lambda: off(oc, device, server))
+        assert c.post("/api/expect-page", {}).status_code == 409  # the launcher then waits and starts a new app
+
+
+def test_a_reload_keeps_the_app(rig):
+    oc, *_ = rig(exit_after=0.4, leave_grace=0.2)
+    unused = threading.Event()
+    with LiveServer(create_app(oc.cfg, onecam=oc, on_unused=unused.set)):
+        oc.heartbeat(PAGE)
+        for _ in range(4):
+            oc.leave(PAGE)
+            assert not unused.wait(0.35)  # a slow reload: longer than the grace time, shorter than both together
+            oc.heartbeat(PAGE)
+        oc.leave(PAGE)
+        assert unused.wait(3)
+
+
+def test_app_exits_when_no_page_ever_opens(rig):
+    oc, *_ = rig(exit_after=0.2, first_page=0.5)
+    unused = threading.Event()
+    with LiveServer(create_app(oc.cfg, onecam=oc, on_unused=unused.set)) as c:
+        assert c.post("/api/expect-page", {}).json() == {"app": "OneCam"}
+        assert unused.wait(3)
 
 
 def test_http_start_needs_a_page_and_the_stream_ends_with_the_session(rig):

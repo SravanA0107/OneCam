@@ -91,8 +91,8 @@ async function poll() {
   catch (e) { // never leave the last alert or values on screen
     if (state) { state.live = false; state.session.active = false; render(); }
     $("off").classList.add("hidden");
-    dot($("camDot"), "bad"); dot($("infDot"), "bad"); $("infText").textContent = "App unreachable";
-    $("notice").textContent = "APP UNREACHABLE"; $("notice").classList.remove("hidden");
+    dot($("camDot"), "bad"); dot($("infDot"), "bad"); $("infText").textContent = "App stopped";
+    $("notice").textContent = "ONECAM IS NOT RUNNING \u00b7 START IT WITH Start_OneCam.bat"; $("notice").classList.remove("hidden");
   }
   setTimeout(poll, state && state.session.active ? 250 : 1000);
 }

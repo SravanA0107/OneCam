@@ -1,25 +1,28 @@
 """Lifecycle, recovery and resource test with the real camera, GPU and Inference server (Windows).
 
-    powershell -ExecutionPolicy Bypass -File deploy/start.ps1 -NoBrowser
     python evaluation/lifecycle_test.py --cycles 3 --minutes 3 --out results/lifecycle.json
 
-It plays the part of the page: start, heartbeats, stop. Per cycle it checks that the camera and the GPU are released, in
+It runs its own app that stays alive between the cycles, and plays the part of the page: start, heartbeats, stop. Per cycle it checks that the camera and the GPU are released, in
 turn after Stop and after the heartbeats just end (a crashed browser). Then it runs for --minutes, kills the Inference
 server half way, and records speed, CPU and memory. The camera counts as released when the thread that owns it has ended; the
 driver allows one user at a time, so a leaked handle would also make the next cycle fail.
-No picture is saved. Close all OneCam pages first: an open page keeps a session alive.
+No picture is saved. Close OneCam first.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import statistics
 import subprocess
+import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
 
 import requests
+import yaml
 
 APP = "http://127.0.0.1:8600"
 PAGE = "lifecycle-test"
@@ -47,7 +50,7 @@ def app_usage() -> dict:
 
 def server_usage() -> dict:
     out = run("wsl.exe", "-e", "bash", "-c",
-              "P=$(pgrep -of 'uvicorn serve_app:app'); ps -o cputimes=,rss= -p $P").split()
+              "P=$(pgrep -of 'onecam-inference/bin/uvicorn'); ps -o cputimes=,rss= -p $P").split()
     return {"cpu_s": int(out[0]), "memory_mib": int(out[1]) // 1024} if len(out) == 2 else {}
 
 
@@ -78,13 +81,38 @@ class Page:
         requests.post(f"{APP}/api/control", json={**body, "page": PAGE}, timeout=30).raise_for_status()
 
 
+def start_app(folder: str) -> subprocess.Popen:
+    cfg = yaml.safe_load((REPO / "configs" / "app.yaml").read_text(encoding="utf-8"))
+    cfg["session"]["exit_after_s"] = 3600
+    path = Path(folder) / "app.yaml"
+    path.write_text(yaml.safe_dump(cfg))
+    app = subprocess.Popen([sys.executable, "-m", "app"], cwd=REPO, env={**os.environ, "ONECAM_CONFIG": str(path)})
+    for _ in range(60):
+        time.sleep(0.5)
+        assert app.poll() is None, "the app did not start; is OneCam already running?"
+        try:
+            state()
+            return app
+        except requests.RequestException:
+            pass
+    raise RuntimeError("the app did not start")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cycles", type=int, default=3)
     ap.add_argument("--minutes", type=float, default=3)
     ap.add_argument("--out", type=Path, default=REPO / "results" / "lifecycle.json")
     a = ap.parse_args()
+    with tempfile.TemporaryDirectory() as folder:
+        app = start_app(folder)
+        try:
+            measure(a)
+        finally:
+            app.kill()
 
+
+def measure(a: argparse.Namespace) -> None:
     result: dict = {"idle": {"camera_in_use": camera_in_use(), "gpu_mib": gpu_mib(), "app": app_usage()}, "cycles": []}
     for i in range(a.cycles):
         page = Page()
@@ -112,7 +140,7 @@ def main() -> None:
         t0, rows, killed, recovery_s = time.time(), [], None, None
         while time.time() - t0 < 60 * a.minutes:
             if killed is None and time.time() - t0 > 30 * a.minutes:
-                run("wsl.exe", "-e", "pkill", "-KILL", "-f", "uvicorn serve_app:app")
+                run("wsl.exe", "-e", "pkill", "-KILL", "-f", "onecam-inference/bin/uvicorn")
                 killed = time.time()
                 time.sleep(1)
                 down = state()

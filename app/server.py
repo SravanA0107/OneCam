@@ -1,7 +1,8 @@
 """FastAPI operator server: UI, MJPEG stream, state and control endpoints.
 
 The camera and the Inference server run only during a session. A session needs an explicit start from an open page and
-ends on Stop, or when no page has sent a heartbeat for `session.page_timeout_s`.
+ends on Stop, or when no page has sent a heartbeat for `session.page_timeout_s`. Soon after the last page is gone the
+whole app exits.
 """
 from __future__ import annotations
 
@@ -62,10 +63,11 @@ class OneCam:
         self.active = False
         self.stop_reason: str | None = None
         self.server_error: str | None = None
-        self.last_page_ts = clock()
         self._clock = clock
         self._pages: dict[str, float] = {}  # page id -> time by which its next heartbeat must arrive
         self._pages_lock = threading.Lock()
+        self._expected_until = 0.0
+        self.expect_page()
         self._life = threading.Lock()  # one start or stop at a time
         self._end = threading.Event()  # ends the threads of the current session
         self._raw_cache: tuple[int, bytes] | None = None
@@ -89,11 +91,15 @@ class OneCam:
         return pts
 
     # -- pages -------------------------------------------------------------------------
+    def expect_page(self) -> None:
+        """The launcher is about to open a page: do not exit before the browser had time to load it."""
+        self._expected_until = self._clock() + float(self.cfg.session.get("first_page_s", 60.0))
+
     def heartbeat(self, page: str) -> None:
         now = self._clock()
         with self._pages_lock:
             self._pages[page] = now + self.page_timeout
-        self.last_page_ts = now
+        self._expected_until = 0.0
 
     def leave(self, page: str) -> None:
         """The page is closing or reloading. A reload sends the next heartbeat within the grace time."""
@@ -106,6 +112,9 @@ class OneCam:
         with self._pages_lock:
             self._pages = {p: t for p, t in self._pages.items() if t > now}
             return bool(self._pages)
+
+    def unused(self) -> bool:
+        return not self.active and not self.watched() and self._clock() >= self._expected_until
 
     # -- session -----------------------------------------------------------------------
     def start_session(self, page: str) -> None:
@@ -226,24 +235,28 @@ class OneCam:
         return f"r{f.seq}", self._raw_cache[1]
 
 
-def create_app(cfg: Config, onecam: OneCam | None = None, on_idle=None) -> FastAPI:
-    """`on_idle` is called when no page has been open for `session.exit_after_min`; __main__ then exits."""
+def create_app(cfg: Config, onecam: OneCam | None = None, on_unused=None) -> FastAPI:
+    """`on_unused` is called once when no page has been open for `session.exit_after_s`; __main__ then exits."""
     oc = onecam or OneCam(cfg)
-    exit_after = 60 * float(cfg.session.get("exit_after_min", 10))
+    exit_after, closing = float(cfg.session.get("exit_after_s", 5.0)), False
 
     async def exit_when_unused():
-        while exit_after > 0 and on_idle:
-            await asyncio.sleep(min(5, exit_after))
-            if not oc.active and oc._clock() - oc.last_page_ts > exit_after:
-                on_idle()
-                return
+        """Counts checks, not clock time: after the laptop slept, open pages get the time to report again."""
+        nonlocal closing
+        checks = 0
+        while checks < 10:
+            await asyncio.sleep(exit_after / 10)
+            checks = checks + 1 if oc.unused() else 0
+        closing = True
+        on_unused()
 
     @asynccontextmanager
     async def lifespan(_app):
         oc.start()
-        idle = asyncio.create_task(exit_when_unused())
+        unused = asyncio.create_task(exit_when_unused()) if on_unused else None
         yield
-        idle.cancel()
+        if unused:
+            unused.cancel()
         await run_in_threadpool(oc.stop)
 
     app = FastAPI(title="OneCam", lifespan=lifespan)
@@ -315,11 +328,13 @@ def create_app(cfg: Config, onecam: OneCam | None = None, on_idle=None) -> FastA
             raise HTTPException(400, f"unknown action {action!r}")
         return oc.state()
 
-    @app.post("/api/exit")
-    async def exit_app():
-        """Used by deploy/stop.ps1 for a clean shutdown."""
-        getattr(app.state, "exit", lambda: None)()
-        return {}
+    @app.post("/api/expect-page")
+    async def expect_page():
+        """The launcher asks this before it opens a page: 409 if the app is already shutting down."""
+        if closing:
+            return JSONResponse({"app": "OneCam"}, 409)
+        oc.expect_page()
+        return {"app": "OneCam"}
 
     @app.get("/stream.mjpg")
     async def stream():

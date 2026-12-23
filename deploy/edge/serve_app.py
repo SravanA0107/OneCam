@@ -3,8 +3,8 @@
 Builds the same FastAPI app as the official server image. Started by start_edge_server.sh; binds to loopback only,
 because the server has no authentication of its own.
 
-Exits by itself after ONECAM_IDLE_EXIT_S seconds without a request (default 60, 0 = never), so it cannot keep the GPU if
-the app is killed. The app polls it during a session.
+start_edge_server.sh ends it together with the app. As a second safeguard it exits after ONECAM_IDLE_EXIT_S seconds without
+a request (default 60, 0 = never). The app polls it during a session.
 """
 import ctypes
 import os
@@ -14,6 +14,8 @@ import time
 
 # No core dumps of this process: they would contain camera pictures. PR_SET_DUMPABLE = 4.
 ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)
+# End with start_edge_server.sh, also if that is killed. PR_SET_PDEATHSIG = 1.
+ctypes.CDLL(None).prctl(1, signal.SIGTERM, 0, 0, 0)
 
 from engine_sessions import EngineSessions
 from inference.core.interfaces.http import http_api as _api
