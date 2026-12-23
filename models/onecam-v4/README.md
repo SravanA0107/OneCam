@@ -20,4 +20,14 @@ images. The training photos have CC BY, CC BY-SA, CC0 or public-domain terms, no
 credited in [`photo_credits.csv`](../../assets/photo_credits.csv). Whether share-alike terms of training photos reach a trained model
 is legally unsettled.
 
-**Accuracy and limits:** [Validation](../../docs/VALIDATION.md). A prototype, not a certified safety device.
+**Accuracy** on held-out images, AP50: people 0.91 to 0.99, clean hands 0.85 to 0.93 (0.20 for the few clean
+hands in dirty-hand photos), dirty hands 0.74 to 0.84, dirt marks 0.28 to
+0.40 (real photos); barcodes 1.00 (synthetic images only). Tables, sources and method: [Validation](../../docs/VALIDATION.md).
+
+**Limits**
+
+- **Use a threshold per class.** All barcode training images are synthetic. On printed labels the boxes were right, but the score was
+  often 0.05 to 0.5, so accept barcodes from about 0.05 and let a decoder confirm them.
+- Correct dirt marks often score near 0.3. Small stains and faint soil are missed.
+- Objects in the background can score up to about 0.6 as `clean_hand`.
+- "Dirty" means visible surface dirt, not germs. A prototype, not a certified safety device.

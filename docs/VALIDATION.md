@@ -1,103 +1,153 @@
 # Validation
 
-Model `onecam-v4/1`, the weights in `models/onecam-v4`, at confidence 0.5. A box is correct at IoU 0.5 or higher. All figures come from the files in `results/`; the
-command that made each file is at the top of its script in `evaluation/`. "First model" is the previous version, trained without
-real photos of dirty hands.
+The final build: model `onecam-v4/1` in `models/onecam-v4`, the Workflow in `workflows/`, confidence 0.70 as in `configs/app.yaml`,
+unless stated otherwise. A box is correct at IoU 0.5 or higher. All figures come from the files in `results/`; the command that made
+each file is at the top of its script in `evaluation/`.
+
+## Site acceptance test
+
+Do this after installation, after every update, and after moving the camera, in the light and at the distances of daily use, with
+people who were not involved in the setup. Write the counts down; they are the reference for the next test. The limits are proposals.
+The customer and the engineer agree on them before the test.
+
+| # | Test | Procedure | Pass |
+|---|---|---|---|
+| 1 | Zone alert | 20 entries from all sides, by at least 3 people, with their usual clothing; stand 2 s each | 20 alerts, none before the feet reach the zone |
+| 2 | Zone clear | leave the zone after each entry; then 10 min of normal work beside it | clears within 2 s; no false alert |
+| 3 | Barcodes | 20 different production labels, 3 s each at the working distance | at least 19 correct, **0 wrong** |
+| 4 | Barcode refusal | 5 damaged, covered or too distant labels | no value, or UNREADABLE |
+| 5 | Hands | 20 clean and 20 clearly dirty hands of different people, 3 s each | record both rates. Used as a hint only, see the limitations |
+| 6 | Background | 10 min without hands or labels in view | record the false boxes; adjust the slider if there are any |
+| 7 | Camera loss | unplug the camera for 10 s | CAMERA DISCONNECTED or RECONNECTING within 5 s, then no boxes, recovers by itself |
+| 8 | Server loss | run `wsl -e pkill -f onecam-inference/bin/uvicorn` | INFERENCE OFFLINE within 2 s, then no boxes, live again within a minute |
+| 9 | Shutdown | close the tab | camera light off and ports 8600 and 9001 free after 15 s |
+
+**State of this delivery.** The functions behind tests 1 to 6 were checked by the author, without counting. Tests 7 to 9 are covered by
+automated tests and measured runs, listed below. The counted test on a customer site has not been done.
+
+## Live test with the camera
+
+Final manual test by the author on 23 December 2026, with the USB camera and printed labels: people, clean hands, dirty hands, dirt
+marks and printed Code 128 labels all worked satisfactorily. In one 45-second session of that test the app also wrote down its
+numbers, without pictures (`live_session.json`):
+
+| Printed label, 92 mm wide | Frames | Read | Read from the detector's box | Value shown | Detector score, median and highest |
+|---|---|---|---|---|---|
+| `PALLET-00251` | 35 | 31 | 31 | 34 | 0.20, 0.89 |
+| `SKU-10482` | 22 | 22 | 20 | 21 | 0.09, 0.16 |
+
+- The detector's boxes were usable, but its scores were low. A single threshold of 0.70 for all classes would have passed 3 of these
+  57 frames. That is why barcodes have their own threshold and are confirmed by the decoder.
+- In 3 frames the decoder also returned a wrong value, `PALLET-z."P`, whose check character happens to fit. It was not shown. The rule
+  for two values on one label was tightened afterwards; replaying the recorded numbers gives the same display in all 276 frames.
+
+This is one person, two labels, one camera and one room. It shows that the functions work, not how accurate they are.
 
 ## Detection
 
-`test_split_*.json` and `reserved_photos_*.json`. Cells show AP50, objects found, and false boxes.
+`test_split_*.json` and `reserved_photos_*.json`. "First model" is the previous version, trained without real photos of dirty hands.
 
-| Images | Class | First model | Current model |
-|---|---|---|---|
-| Real warehouse photos (26) | person | 0.970, 60/65, 10 | 0.955, 62/65, 8 |
-| Real close-up or cropped people (82) | person | 0.845, 67/89, 15 | 0.988, 81/89, 4 |
-| Real clean-hand photos (178) | clean_hand | 0.538, 107/286, 19 | 0.877, 220/286, 21 |
-| Real clean-hand photos (178) | person | 0.780, 93/137, 19 | 0.916, 114/137, 20 |
-| Real dirty-hand photos (64) | dirty_hand | 0.485, 19/88, 0 | 0.737, 40/88, 3 |
-| Real dirty-hand photos (64) | dirt_mark | 0.078, 12/220, 7 | 0.283, 41/220, 30 |
-| Real dirty-hand photos (64) | clean_hand | 0.065, 4/11, 42 | 0.200, 8/11, 37 |
-| Reserved real photos (51) | clean_hand | 0.347, 25/51, 32 | 0.854, 44/51, 12 |
-| Reserved real photos (51) | dirty_hand | 0.258, 6/54, 0 | 0.842, 37/54, 5 |
-| Reserved real photos (51) | dirt_mark | 0.034, 5/87, 9 | 0.404, 26/87, 16 |
-| Synthetic barcodes (90) | barcode | 1.000, 141/141, 0 | 1.000, 141/141, 0 |
-| Synthetic large barcodes (60) | barcode | 0.870, 75/108, 0 | 1.000, 108/108, 0 |
-| Painted dirt on real hands (198) | dirty_hand | 0.978, 72/77, 3 | 0.954, 70/77, 2 |
-| Painted dirt on real hands (198) | dirt_mark | 0.607, 111/183, 41 | 0.539, 96/183, 44 |
+| Images | Class | AP50, first model | AP50 | Found at 0.70 | False boxes at 0.70 |
+|---|---|---|---|---|---|
+| Real warehouse photos (26) | person | 0.970 | 0.955 | 59/65 | 8 |
+| Real close-up or cropped people (82) | person | 0.845 | 0.988 | 79/89 | 2 |
+| Real clean-hand photos (178) | clean_hand | 0.538 | 0.877 | 199/286 | 11 |
+| Real clean-hand photos (178) | person | 0.780 | 0.916 | 98/137 | 9 |
+| Real dirty-hand photos (64) | dirty_hand | 0.485 | 0.737 | 33/88 | 1 |
+| Real dirty-hand photos (64) | dirt_mark | 0.078 | 0.283 | 14/220 | 4 |
+| Real dirty-hand photos (64) | clean_hand | 0.065 | 0.200 | 7/11 | 25 |
+| Reserved real photos (51) | clean_hand | 0.347 | 0.854 | 39/51 | 9 |
+| Reserved real photos (51) | dirty_hand | 0.258 | 0.842 | 31/54 | 2 |
+| Reserved real photos (51) | dirt_mark | 0.034 | 0.404 | 22/87 | 7 |
+| Synthetic barcodes (90) | barcode | 1.000 | 1.000 | 140/141 | 0 |
+| Synthetic large barcodes (60) | barcode | 0.870 | 1.000 | 108/108 | 0 |
+| Painted dirt on real hands (198) | dirty_hand | 0.978 | 0.954 | 67/77 | 2 |
+| Painted dirt on real hands (198) | dirt_mark | 0.607 | 0.539 | 58/183 | 18 |
 
-On dirty-hand photos the current model still draws many false `clean_hand` boxes, mostly on hands that are dirty. On painted dirt it
-is slightly worse than the first model.
+The table applies 0.70 to every class. The Workflow uses lower thresholds for barcodes and for dirt on dirty hands
+([thresholds](ARCHITECTURE.md#confidence-per-class)), so it shows more of those. On dirty-hand photos the model still draws false
+`clean_hand` boxes, mostly on hands that are dirty.
 
 ## Clean or dirty, per hand
 
-A hand counts as dirty when a `dirty_hand` box reaches 0.6 x the confidence setting, or when a `dirt_mark` lies inside its box. The
-factor 0.6 was chosen on the validation split. The table applies the rule to single photos; the live page also votes over 1.5 s.
+A hand counts once a hand box reaches the confidence. It is dirty when a `dirty_hand` box on it reaches 0.6 x the confidence, or when
+a `dirt_mark` at the confidence lies inside its box. The factor 0.6 was chosen on the validation split. The table applies the rule to
+single photos; the live page also votes over 1.5 s.
 
-| Real photos | | First model | Current model |
+| Real photos | | Confidence 0.70 (default) | Confidence 0.50 |
 |---|---|---|---|
-| Test split | dirty hands called dirty | 26/88 (30%) | **53/88 (60%)** |
-| Test split | clean hands called dirty | 16/332 (5%) | **22/332 (7%)** |
-| Reserved photos | dirty hands called dirty | 10/54 (19%) | **42/54 (78%)** |
-| Reserved photos | clean hands called dirty | 3/51 (6%) | **7/51 (14%)** |
+| Test split | dirty hands called dirty | **33/88 (38%)** | 50/88 (57%) |
+| Test split | clean hands called dirty | **6/332 (2%)** | 20/332 (6%) |
+| Reserved photos | dirty hands called dirty | **32/54 (59%)** | 41/54 (76%) |
+| Reserved photos | clean hands called dirty | **1/51 (2%)** | 6/51 (12%) |
 
-This is not reliable enough to depend on, and the feature is therefore marked experimental. Misses are mostly a single small stain,
-faint soil, or blur. False calls are mostly dark or dimly lit clean hands, and henna.
+The default avoids false alarms and false hands in the background, and misses more dirty hands in return. Neither setting is
+reliable enough to depend on, and the feature is therefore marked experimental. Misses are mostly a single small stain, faint soil, or
+blur. False calls are mostly dark or dimly lit clean hands, and henna.
 
 ## Barcodes through the full Workflow
 
-- `barcode_labels.json`: ten printable labels, rendered at four sizes and two tilts, 80 of 80 exact.
-- `barcode_decoding.json`: 141 synthetic codes, most of them small or blurred. All were located. A reference decoder can read 30; the
-  Workflow returned 29 of those exactly. The other is an EAN-13 code with a leading zero, returned as its 12-digit UPC-A
-  equivalent. The remaining codes are reported as UNREADABLE. The script of this earlier run is not in the repository.
-- An A4 sheet of five labels that fills the frame height is located but not readable at 720p: a bar is about one pixel wide.
+`barcode_scenes.json`: 100 simulated views at webcam distances, tilts, light and focus. The printable labels are pasted into real test
+photos, and every fifth view has no label. An earlier test on a plain grey background read everything and did not predict the
+behaviour on paper; this one replaces it. It is still a simulation.
 
-These are rendered images, not photos of printed paper.
+| | Codes | Value shown | Shown as UNREADABLE |
+|---|---|---|---|
+| All | 229 | 124 (54%) | 97 |
+| Narrowest bar at least 2 px wide | 69 | 58 (84%) | 8 |
+| 1.5 to 2 px | 55 | 37 (67%) | 16 |
+| Under 1.5 px | 105 | 29 (28%) | 73 |
 
-## Box stability
+No wrong value was shown, and nothing was boxed as a barcode in the 20 views without a label. The limit is the width of the bars in the
+picture: a label must be close enough. A large label held alone scored below 0.70 in 8 of 20 views, a sheet of labels almost never.
 
-`box_stability.json`: 12 clips rendered at 8 frames per second from still photos (three per kind), without and with state between
-frames. Mean per clip:
+## Stability
 
-| | No state | State kept |
-|---|---|---|
-| Hand held still: box changes (drop-outs and returns) | 2.33 | **1.00** |
-| Hand held still: frames with a box | 81% | **93%** |
-| Hand turning dirty: box changes | 4.33 | **0.67** |
-| Hand turning dirty: clean/dirty flips | 2.67 | **0** |
-| Fast-moving hand: box changes | 2.0 | 2.0 |
-| People: box changes | 0 | 0 |
+`box_stability.json`: clips rendered at 8 frames per second from still photos, without and with state between frames. Mean per clip:
 
-A box can stay up to 0.375 s after the object has gone; the safety alert is not delayed. The change from clean to dirty was
-recognised in only 1 of 3 clips, which is the limit of the detector.
+| | Clips | No state | State kept |
+|---|---|---|---|
+| Hand turning dirty: box changes (drop-outs and returns) | 3 | 9.67 | **2.0** |
+| Hand held still: box changes | 3 | 0 | 0 |
+| Hand held still: frames with a box | 3 | 67% | 67% |
+| People: box changes | 3 | 0 | 0 |
+| Clean/dirty flips | 12 | 0 | 0 |
+| Dirt on real hands: box changes | 9 | not shown | 2.0 |
+| Dirt on real hands: frames with a mark | 9 | not shown | 40% |
+
+A box can stay up to 0.375 s after the object has gone; the safety alert is not delayed. One of the three still hands was never found,
+and the change from clean to dirty was recognised in only 1 of 3 clips: both are limits of the detector. Dirt marks are shown from
+their second frame on, so nothing is shown without state.
 
 ## Speed and reliability
 
-GTX 1650 4 GB laptop, live 1280x720 camera, full Workflow, nearly empty view. With several barcodes or hands it is slower, about
-7 frames per second.
-
-`runtime.json`: six sessions, then two minutes with the server killed half way.
+GTX 1650 4 GB laptop, live 1280x720 camera, full Workflow, nearly empty view. `runtime.json`: six sessions, then two minutes with the
+server killed half way.
 
 | | |
 |---|---|
-| Speed (medians) | 8.8 frames per second, 141 ms per frame |
-| Start to live detection | about 16 s; 30 to 47 s when WSL2 also has to start |
-| Stop: camera released, GPU memory freed | 0.3 s, 1.3 s |
-| Server killed | never shown as live meanwhile; live again after 26 s |
-| CPU | app 0.24 cores, server 0.95 cores |
-| Memory | app 140 MB, server 2.2 GB, GPU 849 MiB |
-| App after six sessions | same threads and handles, memory within 2 MB |
+| Speed (medians) | 7.1 frames per second, 180 ms per frame; 6.1 in the live test with hands and labels in view |
+| Start to live detection | 19 to 35 s, depending on whether WSL2 has to start |
+| Stop: camera released, GPU memory freed | 0.5 s, 1.1 s |
+| Server killed | never shown as live meanwhile; live again after 28 s |
+| CPU | app 0.24 cores, server 1.0 cores |
+| Memory | app 149 MB, server 2.2 GB, GPU 849 MiB |
+| App after six sessions | same threads and handles, memory within 1 MB |
+
+The speed depends on what else the laptop does: an earlier build was measured at 8.8 frames per second one day and at 7.4 the next,
+where this one reached 6.5 to 7.3.
 
 `launcher.json`: `Start_OneCam.bat` with Chrome, one run per case. Seconds until each part was gone:
 
 | | Camera | Inference server | App |
 |---|---|---|---|
-| Last tab closed during detection | 3.6 | 4.6 | 8.6 |
-| Browser killed | 6.2 | 7.2 | 12.3 |
-| Tab closed while the server was starting | 4.3 | 4.3 | 8.5 |
-| App killed | 2.1 | 3.1 | 2.5 |
+| Last tab closed during detection | 4.5 | 4.5 | 8.7 |
+| Browser killed | 6.9 | 6.9 | 10.2 |
+| Tab closed while the server was starting | 4.7 | 4.7 | 9.2 |
+| App killed | 2.0 | 3.3 | 2.6 |
 
-GPU memory was free within 15 s in every case. Refreshing, and closing one of two tabs, left the session running. An unrelated WSL2
-process named like an Inference server was not affected.
+Refreshing, and closing one of two tabs, left the session running. Afterwards the camera could be opened by another program and the GPU
+memory was free. An unrelated WSL2 process named like an Inference server was not affected.
 
 ## What was verified, and what needs Roboflow
 
@@ -109,28 +159,38 @@ process named like an Inference server was not affected.
 | Dataset upload | mocked API tests, the real client against a local stub, and a dry run over all 4,487 images. **This version of the script has not uploaded to Roboflow** | write access |
 | Training | recorded run in `training.json`; not repeated | write access and credits |
 | Detection, Workflow and speed figures | measured on the local server | offline |
-| Comparing the saved Workflow (`deploy/sync_workflow.py --check`) | identical to the repository when last checked | workspace access |
-| Setup from a fresh clone | new clone, new Python environments on Windows and in WSL2, empty caches, no API key: the five launcher cases pass, and the server downloads nothing from Roboflow. Done on the author's laptop, **not yet on a second computer** | offline |
+| Setup from a fresh clone | new clone, new Python environments on Windows and in WSL2, empty caches, no API key: the launcher cases passed, and the server downloaded nothing from Roboflow. Done on the author's laptop, **not yet on a second computer** | offline |
 
-## Manual checks with the live camera
+## Before production use
 
-| Check | Status |
+This delivery is a working prototype. It is fit for a supervised trial. Unsupervised use needs at least:
+
+| Requirement | State |
 |---|---|
-| People detection | verified manually by the author |
-| Dirty-hand detection | verified manually by the author |
-| Physical (printed) barcodes | **pending** |
-
-These were functional checks. No counts were recorded, so they add no accuracy figure to the ones above.
+| Site acceptance test passed, with recorded counts | open |
+| Model trained with pictures from the site: printed labels, the real kinds of dirt, the lighting, the work clothes | open |
+| Hand labels checked by a second person | open |
+| Protection of people by certified safety equipment. OneCam may only add information | outside the scope |
+| Test on the target computer; so far one laptop | open |
+| Continuous run of at least one shift. The longest measured session is 2 minutes | open |
+| Login or a kiosk account, if others can use the workstation; the page has no user management | open |
+| Notification when OneCam is offline. Today only the page shows it | open |
+| Agreement with works council and data protection on filming at the workplace, although no picture is stored | customer |
 
 ## Limitations
 
 1. The test sets are small. One photo can move a rate by several points, and no confidence intervals are given.
-2. Synthetic results are optimistic, because the training data came from the same generators.
-3. Some clean-hand test images from the Universe datasets are video frames next to training frames, so those figures are slightly
+2. The barcode training images are all synthetic, which explains the low scores on printed labels. Adding photos of real labels is the
+   first thing to do in a next training.
+3. The decoder can misread. The check character, two agreeing reads and the conflict rule make a wrong value unlikely, not impossible.
+4. Small, distant, blurred or glossy labels are not read. Only Code 128 is supported.
+5. Many dirty hands and most small dirt marks are missed on ordinary photos, see the tables above.
+6. An object that the model scores above the confidence as a hand or person is shown, whatever it is.
+7. Some clean-hand test images from the Universe datasets are video frames next to training frames, so those figures are slightly
    optimistic. The reserved photos are not affected.
-4. Part of the person ground truth was added by a pretrained RF-DETR model, which favours RF-DETR.
-5. The real hand photos, including the reserved ones, were labelled by an AI assistant without an independent human check, so the
+8. Part of the person ground truth was added by a pretrained RF-DETR model, which favours RF-DETR.
+9. The real hand photos, including the reserved ones, were labelled by an AI assistant without an independent human check, so the
    hand figures measure agreement with those labels.
-6. Tested with one camera, one laptop and one room.
-7. "Dirty" means visible surface dirt, not germs or sanitation compliance.
-8. This is a prototype, not a certified safety interlock.
+10. Tested with one camera, one laptop and one room.
+11. "Dirty" means visible surface dirt, not germs or sanitation compliance.
+12. This is a prototype, not a certified safety interlock.
