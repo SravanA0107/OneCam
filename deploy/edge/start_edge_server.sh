@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start self-hosted Roboflow Inference inside WSL2 on 127.0.0.1:9001, with RF-DETR on the GPU. Setup: docs/SETUP.md
+# Start self-hosted Roboflow Inference inside WSL2 on 127.0.0.1:9001, with RF-DETR on the GPU. Setup: README.md
 # --owned (used by the app): run only until stdin closes, so the server can never outlive the app that started it.
 # Override from the environment: INFERENCE_VENV, MODEL_CACHE_DIR, EDGE_DIR (server working directory), PORT.
 #

@@ -85,7 +85,7 @@ The model `onecam-v4/1` and the saved copy of the Workflow are private. No key i
 
 - a Roboflow account of their own, invited by the author to the workspace that owns the model;
 - a private API key that they create **in that workspace** (Settings, API Keys). Roboflow keys belong to a workspace, so a key from
-  another workspace cannot load the model.
+  another workspace cannot load the model. Creating one takes the Admin role or a custom role with that permission.
 
 The key only has to run inference with this model. Access to the saved Workflow is optional, because the app sends
 `workflows/onecam_unified.json` with every request. The server downloads the model once with the reviewer's key and then runs it

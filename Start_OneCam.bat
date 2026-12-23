@@ -3,7 +3,7 @@ rem Double-click to run OneCam. It opens in the browser and shuts down by itself
 title OneCam
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
-  echo OneCam is not installed yet: .venv is missing. See docs\SETUP.md.
+  echo OneCam is not installed yet: .venv is missing. See README.md.
   pause
   exit /b 1
 )
