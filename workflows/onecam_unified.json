@@ -13,7 +13,7 @@
   {
    "type": "WorkflowParameter",
    "name": "confidence",
-   "default_value": 0.5
+   "default_value": 0.7
   },
   {
    "type": "WorkflowParameter",
@@ -92,16 +92,67 @@
    }
   },
   {
+   "type": "roboflow_core/expression@v1",
+   "name": "mark_continue_confidence",
+   "data": {
+    "c": "$inputs.confidence"
+   },
+   "switch": {
+    "type": "CasesDefinition",
+    "cases": [],
+    "default": {
+     "type": "DynamicCaseResult",
+     "parameter_name": "c",
+     "operations": [
+      {
+       "type": "Multiply",
+       "other": 0.5
+      }
+     ]
+    }
+   }
+  },
+  {
+   "type": "roboflow_core/expression@v1",
+   "name": "mark_confidence",
+   "data": {
+    "c": "$inputs.confidence"
+   },
+   "switch": {
+    "type": "CasesDefinition",
+    "cases": [],
+    "default": {
+     "type": "DynamicCaseResult",
+     "parameter_name": "c",
+     "operations": [
+      {
+       "type": "Multiply",
+       "other": 0.7
+      }
+     ]
+    }
+   }
+  },
+  {
    "type": "roboflow_core/roboflow_object_detection_model@v2",
    "name": "detector",
    "images": "$inputs.image",
    "model_id": "$inputs.model_id",
-   "confidence": "$steps.continue_confidence.output"
+   "confidence": 0.05
+  },
+  {
+   "type": "roboflow_core/per_class_confidence_filter@v1",
+   "name": "class_confidence",
+   "predictions": "$steps.detector.predictions",
+   "class_thresholds": {
+    "barcode": 0.05
+   },
+   "default_threshold": "$steps.continue_confidence.output"
   },
   {
    "type": "roboflow_core/detections_filter@v1",
    "name": "people",
-   "predictions": "$steps.detector.predictions",
+   "predictions": "$steps.class_confidence.predictions",
    "operations": [
     {
      "type": "DetectionsFilter",
@@ -137,7 +188,7 @@
   {
    "type": "roboflow_core/detections_filter@v1",
    "name": "barcode_boxes",
-   "predictions": "$steps.detector.predictions",
+   "predictions": "$steps.class_confidence.predictions",
    "operations": [
     {
      "type": "DetectionsFilter",
@@ -164,39 +215,16 @@
           "barcode"
          ]
         }
-       },
-       {
-        "type": "BinaryStatement",
-        "left_operand": {
-         "type": "DynamicOperand",
-         "operations": [
-          {
-           "type": "ExtractDetectionProperty",
-           "property_name": "confidence"
-          }
-         ]
-        },
-        "comparator": {
-         "type": "(Number) >="
-        },
-        "right_operand": {
-         "type": "DynamicOperand",
-         "operand_name": "operator_confidence"
-        }
        }
-      ],
-      "operator": "and"
+      ]
      }
     }
-   ],
-   "operations_parameters": {
-    "operator_confidence": "$inputs.confidence"
-   }
+   ]
   },
   {
    "type": "roboflow_core/detections_filter@v1",
    "name": "hands",
-   "predictions": "$steps.detector.predictions",
+   "predictions": "$steps.class_confidence.predictions",
    "operations": [
     {
      "type": "DetectionsFilter",
@@ -337,15 +365,328 @@
    "reject_cost": 0.5
   },
   {
-   "type": "roboflow_core/detections_combine@v1",
-   "name": "hands_judged",
-   "prediction_one": "$steps.dirty_hands.predictions",
-   "prediction_two": "$steps.clean_only.new_detections"
+   "type": "roboflow_core/detections_filter@v1",
+   "name": "hands_certain",
+   "predictions": "$steps.hands.predictions",
+   "operations": [
+    {
+     "type": "DetectionsFilter",
+     "filter_operation": {
+      "type": "StatementGroup",
+      "statements": [
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "confidence"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "(Number) >="
+        },
+        "right_operand": {
+         "type": "DynamicOperand",
+         "operand_name": "least"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "operations_parameters": {
+    "least": "$inputs.confidence"
+   }
+  },
+  {
+   "type": "roboflow_core/detections_consensus@v1",
+   "name": "dirty_and_certain",
+   "predictions_batches": [
+    "$steps.dirty_hands.predictions",
+    "$steps.hands_certain.predictions"
+   ],
+   "required_votes": 2,
+   "class_aware": false,
+   "iou_threshold": 0.5,
+   "detections_merge_confidence_aggregation": "max"
   },
   {
    "type": "roboflow_core/detections_filter@v1",
-   "name": "dirt",
-   "predictions": "$steps.detector.predictions",
+   "name": "dirty_certain",
+   "predictions": "$steps.dirty_and_certain.predictions",
+   "operations": [
+    {
+     "type": "DetectionsFilter",
+     "filter_operation": {
+      "type": "StatementGroup",
+      "statements": [
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "confidence"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "(Number) >="
+        },
+        "right_operand": {
+         "type": "DynamicOperand",
+         "operand_name": "least"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "type": "DetectionsRename",
+     "class_map": {
+      "clean_hand": "dirty_hand"
+     },
+     "strict": false,
+     "new_classes_id_offset": 3
+    }
+   ],
+   "operations_parameters": {
+    "least": "$inputs.confidence"
+   }
+  },
+  {
+   "type": "roboflow_core/detections_difference@v1",
+   "name": "dirty_weak",
+   "reference_predictions": "$steps.dirty_certain.predictions",
+   "candidate_predictions": "$steps.dirty_hands.predictions",
+   "spatial_weight": 1.0,
+   "class_mismatch_penalty": 0.0,
+   "reject_cost": 0.5
+  },
+  {
+   "type": "roboflow_core/detections_consensus@v1",
+   "name": "hands_not_certain",
+   "predictions_batches": [
+    "$steps.dirty_weak.new_detections",
+    "$steps.clean_only.new_detections"
+   ],
+   "required_votes": 1,
+   "class_aware": true,
+   "iou_threshold": 0.99
+  },
+  {
+   "type": "roboflow_core/detections_consensus@v1",
+   "name": "hands_judged",
+   "predictions_batches": [
+    "$steps.dirty_certain.predictions",
+    "$steps.hands_not_certain.predictions"
+   ],
+   "required_votes": 1,
+   "class_aware": true,
+   "iou_threshold": 0.99
+  },
+  {
+   "type": "roboflow_core/trackers_bytetrack@v1",
+   "name": "tracker",
+   "image": "$inputs.image",
+   "detections": "$steps.people.predictions",
+   "track_activation_threshold": "$inputs.confidence",
+   "high_conf_det_threshold": "$inputs.confidence",
+   "minimum_iou_threshold": 0.1,
+   "minimum_consecutive_frames": 1,
+   "lost_track_buffer": 30
+  },
+  {
+   "type": "roboflow_core/stabilize_detections@v2",
+   "name": "people_stable",
+   "image": "$inputs.image",
+   "detections": "$steps.tracker.tracked_detections",
+   "smoothing_window_size": 3,
+   "bbox_smoothing_coefficient": 0.8
+  },
+  {
+   "type": "roboflow_core/trackers_bytetrack@v1",
+   "name": "hand_tracker",
+   "image": "$inputs.image",
+   "detections": "$steps.hands_judged.predictions",
+   "track_activation_threshold": "$inputs.confidence",
+   "high_conf_det_threshold": "$inputs.confidence",
+   "minimum_iou_threshold": 0.1,
+   "minimum_consecutive_frames": 1,
+   "lost_track_buffer": 5
+  },
+  {
+   "type": "roboflow_core/track_class_lock@v1",
+   "name": "hand_class_lock",
+   "image": "$inputs.image",
+   "detections": "$steps.hand_tracker.tracked_detections",
+   "min_votes": 1,
+   "vote_confidence": "$inputs.confidence",
+   "lead_margin": 1,
+   "switch_after": 3,
+   "state_ttl": 30,
+   "reattach_window": 5,
+   "reattach_iou": 0.3
+  },
+  {
+   "type": "roboflow_core/detections_filter@v1",
+   "name": "hands_locked",
+   "predictions": "$steps.hand_class_lock.tracked_detections",
+   "operations": [
+    {
+     "type": "DetectionsFilter",
+     "filter_operation": {
+      "type": "StatementGroup",
+      "statements": [
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "confidence"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "(Number) >="
+        },
+        "right_operand": {
+         "type": "DynamicOperand",
+         "operand_name": "least"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "operations_parameters": {
+    "least": "$inputs.confidence"
+   }
+  },
+  {
+   "type": "roboflow_core/stabilize_detections@v2",
+   "name": "hands_stable",
+   "image": "$inputs.image",
+   "detections": "$steps.hands_locked.predictions",
+   "smoothing_window_size": 3,
+   "bbox_smoothing_coefficient": 0.8
+  },
+  {
+   "type": "roboflow_core/detections_filter@v1",
+   "name": "dirt_candidates",
+   "predictions": "$steps.class_confidence.predictions",
+   "operations": [
+    {
+     "type": "DetectionsFilter",
+     "filter_operation": {
+      "type": "StatementGroup",
+      "statements": [
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "class_name"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "in (Sequence)"
+        },
+        "right_operand": {
+         "type": "StaticOperand",
+         "value": [
+          "dirt_mark"
+         ]
+        }
+       },
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "confidence"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "(Number) >="
+        },
+        "right_operand": {
+         "type": "DynamicOperand",
+         "operand_name": "mark_confidence"
+        }
+       }
+      ],
+      "operator": "and"
+     }
+    }
+   ],
+   "operations_parameters": {
+    "mark_confidence": "$steps.mark_continue_confidence.output"
+   }
+  },
+  {
+   "type": "roboflow_core/detections_filter@v1",
+   "name": "dirty_hands_stable",
+   "predictions": "$steps.hands_stable.tracked_detections",
+   "operations": [
+    {
+     "type": "DetectionsFilter",
+     "filter_operation": {
+      "type": "StatementGroup",
+      "statements": [
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "class_name"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "in (Sequence)"
+        },
+        "right_operand": {
+         "type": "StaticOperand",
+         "value": [
+          "dirty_hand"
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "type": "roboflow_core/detections_consensus@v1",
+   "name": "dirt_and_dirty_hands",
+   "predictions_batches": [
+    "$steps.dirty_hands_stable.predictions",
+    "$steps.dirt_candidates.predictions"
+   ],
+   "required_votes": 1,
+   "class_aware": true,
+   "iou_threshold": 0.99
+  },
+  {
+   "type": "roboflow_core/detections_filter@v1",
+   "name": "dirt_sure",
+   "predictions": "$steps.dirt_and_dirty_hands.predictions",
    "operations": [
     {
      "type": "DetectionsFilter",
@@ -402,53 +743,39 @@
    }
   },
   {
+   "type": "roboflow_core/overlap@v1",
+   "name": "dirt_on_dirty_hands",
+   "predictions": "$steps.dirt_and_dirty_hands.predictions",
+   "overlap_type": "Center Overlap",
+   "overlap_class_name": "dirty_hand"
+  },
+  {
+   "type": "roboflow_core/detections_consensus@v1",
+   "name": "dirt_found",
+   "predictions_batches": [
+    "$steps.dirt_sure.predictions",
+    "$steps.dirt_on_dirty_hands.overlaps"
+   ],
+   "required_votes": 1,
+   "class_aware": true,
+   "iou_threshold": 0.5
+  },
+  {
    "type": "roboflow_core/trackers_bytetrack@v1",
-   "name": "tracker",
+   "name": "dirt_tracker",
    "image": "$inputs.image",
-   "detections": "$steps.people.predictions",
-   "track_activation_threshold": "$inputs.confidence",
-   "high_conf_det_threshold": "$inputs.confidence",
+   "detections": "$steps.dirt_found.predictions",
+   "track_activation_threshold": "$steps.mark_confidence.output",
+   "high_conf_det_threshold": "$steps.mark_confidence.output",
    "minimum_iou_threshold": 0.1,
    "minimum_consecutive_frames": 1,
    "lost_track_buffer": 30
   },
   {
    "type": "roboflow_core/stabilize_detections@v2",
-   "name": "people_stable",
+   "name": "dirt",
    "image": "$inputs.image",
-   "detections": "$steps.tracker.tracked_detections",
-   "smoothing_window_size": 3,
-   "bbox_smoothing_coefficient": 0.8
-  },
-  {
-   "type": "roboflow_core/trackers_bytetrack@v1",
-   "name": "hand_tracker",
-   "image": "$inputs.image",
-   "detections": "$steps.hands_judged.predictions",
-   "track_activation_threshold": "$steps.hand_confidence.output",
-   "high_conf_det_threshold": "$steps.hand_confidence.output",
-   "minimum_iou_threshold": 0.1,
-   "minimum_consecutive_frames": 1,
-   "lost_track_buffer": 30
-  },
-  {
-   "type": "roboflow_core/track_class_lock@v1",
-   "name": "hand_class_lock",
-   "image": "$inputs.image",
-   "detections": "$steps.hand_tracker.tracked_detections",
-   "min_votes": 1,
-   "vote_confidence": "$steps.continue_confidence.output",
-   "lead_margin": 1,
-   "switch_after": 3,
-   "state_ttl": 30,
-   "reattach_window": 5,
-   "reattach_iou": 0.3
-  },
-  {
-   "type": "roboflow_core/stabilize_detections@v2",
-   "name": "hands_stable",
-   "image": "$inputs.image",
-   "detections": "$steps.hand_class_lock.tracked_detections",
+   "detections": "$steps.dirt_tracker.tracked_detections",
    "smoothing_window_size": 3,
    "bbox_smoothing_coefficient": 0.8
   },
@@ -710,6 +1037,11 @@
    "images": "$steps.barcode_crops.crops"
   },
   {
+   "type": "roboflow_core/barcode_detector@v1",
+   "name": "frame_decoder",
+   "images": "$inputs.image"
+  },
+  {
    "type": "roboflow_core/detections_filter@v1",
    "name": "people_sure",
    "predictions": "$steps.people.predictions",
@@ -789,7 +1121,7 @@
     }
    ],
    "operations_parameters": {
-    "operator_confidence": "$steps.hand_confidence.output"
+    "operator_confidence": "$inputs.confidence"
    }
   },
   {
@@ -806,7 +1138,8 @@
    "name": "tracked_boxes",
    "predictions_batches": [
     "$steps.people_stable.tracked_detections",
-    "$steps.hands_stable.tracked_detections"
+    "$steps.hands_stable.tracked_detections",
+    "$steps.dirt.tracked_detections"
    ],
    "required_votes": 1,
    "class_aware": true,
@@ -817,9 +1150,7 @@
    "name": "untracked_boxes",
    "predictions_batches": [
     "$steps.people_untracked.new_detections",
-    "$steps.hands_untracked.new_detections",
-    "$steps.barcode_boxes.predictions",
-    "$steps.dirt.predictions"
+    "$steps.hands_untracked.new_detections"
    ],
    "required_votes": 1,
    "class_aware": true,
@@ -991,13 +1322,23 @@
   },
   {
    "type": "JsonField",
+   "name": "frame_reads",
+   "selector": "$steps.frame_decoder.predictions"
+  },
+  {
+   "type": "JsonField",
    "name": "hands",
    "selector": "$steps.hands_shown.predictions"
   },
   {
    "type": "JsonField",
    "name": "dirt_marks",
-   "selector": "$steps.dirt.predictions"
+   "selector": "$steps.dirt.tracked_detections"
+  },
+  {
+   "type": "JsonField",
+   "name": "dirt_sure",
+   "selector": "$steps.dirt_sure.predictions"
   },
   {
    "type": "JsonField",

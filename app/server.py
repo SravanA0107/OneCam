@@ -53,7 +53,7 @@ class OneCam:
         if hasattr(self.client, "extra_inputs"):
             self.client.extra_inputs = dict(inf.get("workflow_inputs") or {})
         self.worker = InferenceWorker(
-            self.client, self.frames, self.zone_points, float(inf.get("confidence", 0.5)),
+            self.client, self.frames, self.zone_points, float(inf.get("confidence", 0.7)),
             cfg.metrics_window, float(inf.get("retry_min_s", 0.5)), float(inf.get("retry_max_s", 5.0)),
             float(inf.get("max_result_age_s", 2.0)), self.processed_fps)
         self.server = server or make_server(cfg.inference_url, bool(inf.get("manage_server", True)))

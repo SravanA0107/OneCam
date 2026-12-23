@@ -18,8 +18,8 @@ import numpy as np
 import requests
 
 from app.frames import Frame, LatestFrame
-from app.results import Result, parse_outputs
-from app.smoothing import VerdictSmoother
+from app.results import Result, overlay_barcodes, parse_outputs
+from app.smoothing import BarcodeTracker, VerdictSmoother
 
 log = logging.getLogger("onecam.inference")
 
@@ -121,8 +121,8 @@ class InferenceWorker:
         self.frames_processed = 0
         self.frames_skipped = 0
         self._result: Result | None = None
-        self.smoother = VerdictSmoother()
-        self._lock = threading.Lock()
+        self.smoother, self.barcodes = VerdictSmoother(), BarcodeTracker()
+        self._lock = threading.RLock()  # also makes stopping and storing a finished frame exclude each other
         self._latencies: deque[float] = deque(maxlen=window)
         self._done_ts: deque[float] = deque(maxlen=window)
         self._clock = clock
@@ -145,19 +145,22 @@ class InferenceWorker:
         self._wake.set()
 
     def stop_inference(self) -> None:
-        self.running = False
-        self._halt.set()
-        self.status, self.error = STOPPED, None
-        self._set_result(None)
+        with self._lock:
+            self.running = False
+            self._halt.set()
+            self.status, self.error = STOPPED, None
+            self._set_result(None)
 
     def _set_result(self, r: Result | None) -> None:
         with self._lock:
-            if r is None:
+            # A gap in results (e.g. camera lost) is not bridged.
+            if r is None or self._result is not None and r.received_ts - self._result.received_ts > self.max_result_age:
                 self.smoother.reset()
-            elif self._result is not None and r.received_ts - self._result.received_ts > self.max_result_age:
-                self.smoother.reset()  # gap in results (e.g. camera lost): do not bridge it
+                self.barcodes.reset()
             if r is not None:
                 r.smoothed = self.smoother.update(r.received_ts, r.zone_status, r.hand_status)
+                r.barcodes = self.barcodes.update(r.received_ts, r.barcodes)
+                r.annotated_jpeg = overlay_barcodes(r.annotated_jpeg, r.barcodes)
             self._result = r
 
     # -- one iteration (unit-testable) ----------------------------------------------
@@ -177,25 +180,27 @@ class InferenceWorker:
             result = parse_outputs(outputs, frame.seq, now)  # a malformed response is a failure too
             result.captured_ts = frame.ts
         except Exception as e:  # noqa: BLE001 - any failure means the result is not live
-            if not self.running or run_id != self._run_id:
-                return False  # stopped meanwhile; the server may have been shut down on purpose
-            self._set_result(None)
-            getattr(self.client, "new_session", lambda: None)()  # nothing is carried over an outage
-            if self.status != OFFLINE:
-                log.warning("inference offline: %s", e)
-            self.status = OFFLINE
-            self.error = str(e)[:300]
+            with self._lock:
+                if not self.running or run_id != self._run_id:
+                    return False  # stopped meanwhile; the server may have been shut down on purpose
+                self._set_result(None)
+                getattr(self.client, "new_session", lambda: None)()  # nothing is carried over an outage
+                if self.status != OFFLINE:
+                    log.warning("inference offline: %s", e)
+                self.status = OFFLINE
+                self.error = str(e)[:300]
             self._sleep(self.backoff)
             self.backoff = min(self.backoff * 2, self.retry_max)
             return False
-        if not self.running or run_id != self._run_id:  # stopped while the request was in flight
-            return False
-        self._set_result(result)
-        self._latencies.append(now - frame.ts)
-        self._done_ts.append(now)
-        self.frames_processed += 1
-        self.status, self.error, self.backoff = ONLINE, None, self.retry_min
-        return True
+        with self._lock:
+            if not self.running or run_id != self._run_id:  # stopped while the request was in flight
+                return False
+            self._set_result(result)
+            self._latencies.append(now - frame.ts)
+            self._done_ts.append(now)
+            self.frames_processed += 1
+            self.status, self.error, self.backoff = ONLINE, None, self.retry_min
+            return True
 
     # -- read side -------------------------------------------------------------------
     def live_result(self) -> Result | None:

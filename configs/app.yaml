@@ -16,7 +16,7 @@ camera:
 inference:
   workflow: workflows/onecam_unified.json
   video_identifier: onecam-cam0
-  confidence: 0.5
+  confidence: 0.7
   workflow_inputs:          # extra static inputs of the unified Workflow
     model_id: models/onecam-v4   # the folder in this repository; needs no API key. Or a Roboflow model id, with a key in .env
     camera_id: onecam-cam1

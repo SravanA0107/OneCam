@@ -1,4 +1,5 @@
 """Operator-app unit tests with fakes: no camera or inference server needed."""
+import threading
 import time
 
 import cv2
@@ -6,12 +7,14 @@ import pytest
 import requests
 from fakes import FULL_OUTPUT, IMG, FakeClient, LiveServer
 
+from app import inference
 from app.camera import CONNECTED, DISCONNECTED, CameraWorker
 from app.config import Config
 from app.frames import LatestFrame
 from app.inference import OFFLINE, ONLINE, InferenceWorker
 from app.results import parse_outputs
 from app.server import OneCam, create_app
+from app.smoothing import BarcodeTracker
 from app.zones import load_zones, safety_zone, save_zones
 
 
@@ -165,6 +168,100 @@ def test_barcode_never_takes_the_value_of_a_neighbour_in_its_padded_crop():
     assert s["zone_status"] == "CLEAR" and [b["value"] for b in s["barcodes"]] == [None]
 
 
+def test_a_frame_that_finishes_during_stop_is_not_kept(monkeypatch):
+    """Stop arrives while the barcodes of a finished frame are being drawn."""
+    frames = LatestFrame()
+    w = InferenceWorker(FakeClient(), frames, lambda: [])
+    drawing, draw = threading.Event(), inference.overlay_barcodes
+
+    def slow(*a):
+        drawing.set()
+        time.sleep(0.2)
+        return draw(*a)
+    monkeypatch.setattr(inference, "overlay_barcodes", slow)
+    w.start_inference()
+    frames.put(IMG)
+    step = threading.Thread(target=w.step)
+    step.start()
+    assert drawing.wait(5)
+    w.stop_inference()
+    step.join()
+    assert w.status == "STOPPED" and w._result is None
+
+
+def candidates(value, confidence=0.1, x=100):
+    return [{"value": value, "confidence": confidence, "box": [x, 100, 80, 20]}]
+
+
+def test_an_unsure_barcode_is_shown_only_once_its_value_was_read_twice():
+    t = BarcodeTracker()
+    shown = [[b["value"] for b in t.update(i * 0.12, c)] for i, c in enumerate(
+        [candidates("A"), candidates(None), candidates("A"), candidates(None), [], candidates("B"), candidates("B")])]
+    assert shown == [[], [], ["A"], ["A"], ["A"], ["A"], ["B"]]  # a missed read does not flicker, a new label replaces the old
+    assert t.update(1.2, []) == []  # gone 0.4 s after the last box
+    assert [t.update(5 + i * 0.12, candidates(None, 0.69)) for i in range(9)] == [[]] * 9
+
+
+def test_a_read_of_the_whole_frame_fills_in_what_the_detector_missed():
+    box = {"x": 100, "y": 100, "width": 80, "height": 20, "confidence": 0.3}
+    reads = [{"x": x, "y": 100, "width": 70, "height": 15, "data": v} for x, v in ((100, "A"), (500, "B"))]
+    out = {"barcode_boxes": {"predictions": [box]}, "barcode_reads": [{"predictions": []}], "frame_reads": {"predictions": reads}}
+    shown = parse_outputs(out, 1, 0.0).barcodes
+    assert [(b["value"], b["confidence"], b["box"][0]) for b in shown] == [("A", 0.3, 100), ("B", 0.0, 500)]
+
+
+@pytest.mark.parametrize("in_crop", [True, False])
+def test_two_values_for_one_label_in_one_frame_count_as_unread(in_crop):
+    """Seen with a printed label: PALLET-00251 was also returned as PALLET-z."P, whose check character happens to fit."""
+    box = {"x": 100, "y": 100, "width": 80, "height": 20, "confidence": 0.4}
+    right, wrong = ({"x": 100, "y": 100, "width": 70, "height": 15, "data": v} for v in ("PALLET-00251", 'PALLET-z."P'))
+    out = {"barcode_boxes": {"predictions": [box]}, "barcode_reads": [{"predictions": [wrong, right] if in_crop else [right]}],
+           "frame_reads": {"predictions": [right] if in_crop else [right, wrong]}}
+    assert [b["value"] for b in parse_outputs(out, 1, 0.0).barcodes] == [None]
+
+
+def test_a_single_misread_never_replaces_the_value():
+    t = BarcodeTracker()
+    shown = [t.update(i * 0.15, candidates(v)) for i, v in enumerate("AAXAAXA")]
+    assert [[b["value"] for b in s] for s in shown] == [[]] + [["A"]] * 6
+
+
+def test_a_value_is_dropped_when_it_is_not_read_again():
+    t = BarcodeTracker()
+    shown = [[b["value"] for b in t.update(i * 0.125, candidates("A" if i < 2 else None, 0.9))] for i in range(16)]
+    assert shown[1:13] == [["A"]] * 12 and shown[-1] == [None]
+
+
+def test_a_value_is_confirmed_at_a_low_frame_rate_and_over_a_gap():
+    t = BarcodeTracker()
+    assert [[b["value"] for b in t.update(s, c)] for s, c in (
+        (0.0, candidates("A")), (0.2, []), (0.6, []), (0.8, candidates("A")))] == [[], [], [], ["A"]]
+
+
+def test_unreadable_needs_a_sure_box_in_several_frames():
+    t = BarcodeTracker()
+    assert [len(t.update(i * 0.12, candidates(None, c))) for i, c in enumerate([0.9, 0.1, 0.9, 0.9])] == [0, 0, 0, 1]
+    t.reset()
+    assert t.update(1.0, candidates(None, 0.9)) == []
+
+
+def test_two_labels_side_by_side_keep_their_values_while_moving():
+    t = BarcodeTracker()
+    for i in range(4):
+        shown = t.update(i * 0.12, candidates("A", x=100 + 60 * i) + candidates("B", x=400 + 60 * i))
+    assert {b["value"]: b["box"][0] for b in shown} == {"A": 280, "B": 580}
+
+
+def test_weak_dirt_marks_are_shown_but_do_not_decide_the_hand():
+    mark = {"x": 0, "y": 0, "width": 2, "height": 2, "class": "dirt_mark", "confidence": 0.3}
+    out = {"hands": [{"x": 0, "y": 0, "width": 10, "height": 10, "class": "clean_hand", "confidence": 0.9}],
+           "dirt_marks": {"predictions": [mark]}, "dirt_sure": {"predictions": []}}
+    s = parse_outputs(out, 1, 0.0).summary()
+    assert s["dirt_marks"] == 1 and s["hand_status"] == "CLEAN"
+    out["dirt_sure"] = {"predictions": [mark]}
+    assert parse_outputs(out, 1, 0.0).hand_status == "DIRTY"
+
+
 def test_hand_status_clean_and_dirty():
     clean = {"hands": [{"x": 0, "y": 0, "width": 10, "height": 10, "class": "clean_hand", "confidence": 0.9}]}
     assert parse_outputs(clean, 1, 0.0).hand_status == "CLEAN"
@@ -200,7 +297,7 @@ def test_state_schema_and_control(tmp_path):
         c.post("/api/control", json={"action": "start", "page": "test-page"})
         for _ in range(100):
             s = c.get("/api/state").json()
-            if s["live"]:
+            if s["live"] and s["barcodes"]:  # a value needs two reads
                 break
             time.sleep(0.02)
         assert s["live"] is True and s["zone_status"] == "ALERT" and s["people_in_zone"] == 1

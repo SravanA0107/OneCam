@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start self-hosted Roboflow Inference inside WSL2 on 127.0.0.1:9001, with RF-DETR on the GPU. Setup: README.md
+# Start self-hosted Roboflow Inference inside WSL2 on 127.0.0.1:9001, with RF-DETR on the GPU. Setup: docs/DEPLOYMENT.md
 # --owned (used by the app): run only until stdin closes, so the server can never outlive the app that started it.
 # Override from the environment: INFERENCE_VENV, MODEL_CACHE_DIR, EDGE_DIR (server working directory), PORT.
 #
@@ -23,6 +23,8 @@ export MODEL_CACHE_DIR="${MODEL_CACHE_DIR:-${HOME}/onecam-model-cache}"
 export USE_INFERENCE_MODELS="${USE_INFERENCE_MODELS:-True}"
 # Nothing derived from camera pictures leaves this machine: no metrics pingback, no active-learning uploads.
 export METRICS_ENABLED=False ACTIVE_LEARNING_ENABLED=False
+# The Workflow has no custom Python blocks, so no client may run code in the server.
+export ALLOW_CUSTOM_PYTHON_EXECUTION_IN_WORKFLOWS=False
 export DEFAULT_DEVICE="${DEFAULT_DEVICE:-cuda}"
 export DISABLED_INFERENCE_MODELS_BACKENDS="${DISABLED_INFERENCE_MODELS_BACKENDS:-onnx,trt}"
 

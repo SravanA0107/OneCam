@@ -17,6 +17,7 @@ ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)
 # End with start_edge_server.sh, also if that is killed. PR_SET_PDEATHSIG = 1.
 ctypes.CDLL(None).prctl(1, signal.SIGTERM, 0, 0, 0)
 
+import code128
 from engine_sessions import EngineSessions
 from inference.core.interfaces.http import http_api as _api
 from inference.core.interfaces.http.http_api import HttpInterface
@@ -24,6 +25,7 @@ from inference.core.managers.base import ModelManager
 from inference.core.registries.roboflow import RoboflowModelRegistry
 from inference.models.utils import ROBOFLOW_MODEL_TYPES
 
+code128.install()
 model_registry = RoboflowModelRegistry(ROBOFLOW_MODEL_TYPES)
 model_manager = ModelManager(model_registry=model_registry)
 interface = HttpInterface(model_manager)

@@ -64,7 +64,8 @@ class Result:
     people_in_zone: list[dict] = field(default_factory=list)
     barcodes: list[dict] = field(default_factory=list)
     hands: list[dict] = field(default_factory=list)
-    dirt_marks: list[dict] = field(default_factory=list)
+    dirt_marks: list[dict] = field(default_factory=list)  # shown: steadied, and weaker marks on dirty hands
+    dirt_sure: list[dict] = field(default_factory=list)  # this frame, at the operator's confidence: decide the verdict
     smoothed: tuple[str, str] | None = None  # (zone, hand) verdicts from VerdictSmoother, set by the worker
 
     @property
@@ -73,7 +74,7 @@ class Result:
             return "NONE"
         if any(h.get("class") == "dirty_hand" for h in self.hands):
             return "DIRTY"
-        if any(_inside(d, h) for d in self.dirt_marks for h in self.hands):
+        if any(_inside(d, h) for d in self.dirt_sure for h in self.hands):
             return "DIRTY"
         return "CLEAN"
 
@@ -94,11 +95,11 @@ class Result:
         }
 
 
-def overlay_barcode_values(jpeg: bytes | None, barcodes: list[dict]) -> bytes | None:
-    """Write each decoded value (or UNREADABLE) above its barcode box on the natively annotated frame.
+def overlay_barcodes(jpeg: bytes | None, barcodes: list[dict]) -> bytes | None:
+    """Draw each barcode box with its decoded value (or UNREADABLE) on the natively annotated frame.
 
-    The only overlay the Workflow cannot draw itself: native label blocks label a box with its own class,
-    not with another block's output (the decoder runs on crops)."""
+    The only overlay the Workflow cannot draw itself: whether a box is shown, and its text, depend on what the decoder
+    read in the last frames, and native label blocks label a box with its own class only."""
     if not jpeg or not barcodes:
         return jpeg
     img = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
@@ -109,6 +110,7 @@ def overlay_barcode_values(jpeg: bytes | None, barcodes: list[dict]) -> bytes | 
         text = b["value"] or "UNREADABLE"
         ok = b["value"] is not None
         (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.75, 2)
+        cv2.rectangle(img, (int(x - w / 2), int(y - h / 2)), (int(x + w / 2), int(y + h / 2)), (170, 36, 142), 3)
         x0, y0 = int(x - w / 2), max(th + 10, int(y - h / 2) - 6)
         cv2.rectangle(img, (x0, y0 - th - 10), (x0 + tw + 12, y0 + 4), (32, 32, 32) if ok else (0, 140, 255), -1)
         cv2.putText(img, text, (x0 + 6, y0 - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.75,
@@ -134,16 +136,24 @@ def parse_outputs(outputs: Any, seq: int, received_ts: float) -> Result:
         # Unified workflow: RF-DETR boxes and the native decoder's per-crop reads arrive as two aligned lists
         # (one decoder result per dynamic crop, same order). A crop with no read is UNREADABLE (value None):
         # a value is only ever shown when the decoder returned it.
-        boxes = predictions(outputs.get("barcode_boxes"))
+        # The boxes include very unsure ones; BarcodeTracker decides which of them the operator sees.
         reads = outputs.get("barcode_reads") or []
-        for i, b in enumerate(boxes):
-            r = predictions(reads[i]) if i < len(reads) else []
+        # The same decoder also runs on the whole frame, for labels that the detector missed or boxed badly.
+        spare = [r for r in predictions(outputs.get("frame_reads")) if r.get("data")]
+        for i, b in enumerate(predictions(outputs.get("barcode_boxes"))):
             # The crop is padded, so a neighbouring code can be in it: a read counts only inside its own box.
-            decoded = next((x.get("data") for x in r if x.get("data") not in ("", None) and _inside(x, b)), None)
-            barcodes.append({"value": decoded, "confidence": round(float(b.get("confidence", 0.0) or 0.0), 3),
+            inside = [r for r in (predictions(reads[i]) if i < len(reads) else []) if r.get("data")] + spare
+            values = {r["data"] for r in inside if _inside(r, b)}
+            spare = [r for r in spare if not _inside(r, b)]
+            # A misread can pass the check character. Two values for one label in one frame: neither counts.
+            barcodes.append({"value": values.pop() if len(values) == 1 else None,
+                             "confidence": round(float(b.get("confidence", 0.0) or 0.0), 3),
                              "box": [b.get("x"), b.get("y"), b.get("width"), b.get("height")]})
+        for r in spare:  # its box is where the decoder read the bars; confidence 0 = not found by the detector
+            barcodes.append({"value": r["data"], "confidence": 0.0, "box": [r.get(k) for k in ("x", "y", "width", "height")]})
     hands = [h for h in predictions(outputs.get("hands")) if h.get("class") in ("clean_hand", "dirty_hand")]
-    return Result(seq=seq, received_ts=received_ts,
-                  annotated_jpeg=overlay_barcode_values(_jpeg_from_image_output(outputs.get("annotated")), barcodes),
+    marks = predictions(outputs.get("dirt_marks"))
+    return Result(seq=seq, received_ts=received_ts, annotated_jpeg=_jpeg_from_image_output(outputs.get("annotated")),
                   zone_status=status, people=people, people_in_zone=in_zone, barcodes=barcodes,
-                  hands=hands, dirt_marks=predictions(outputs.get("dirt_marks")))
+                  hands=hands, dirt_marks=marks,
+                  dirt_sure=predictions(outputs["dirt_sure"]) if "dirt_sure" in outputs else marks)

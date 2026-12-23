@@ -21,9 +21,19 @@ SPEC = json.loads((Path(__file__).resolve().parents[1] / "workflows/onecam_unifi
 
 def test_spec_keeps_app_outputs_and_does_not_pin_the_model():
     assert {o["name"] for o in SPEC["outputs"]} == {"annotated", "people", "people_in_zone", "zone_status",
-                                                    "barcode_boxes", "barcode_reads", "hands", "dirt_marks",
+                                                    "barcode_boxes", "barcode_reads", "frame_reads", "hands", "dirt_marks",
+                                                    "dirt_sure",
                                                     "event_status"}
     assert next(s for s in SPEC["steps"] if s["name"] == "detector")["model_id"] == "$inputs.model_id"
+
+
+def test_only_a_hand_at_the_operators_confidence_can_start_a_track():
+    steps = {s["name"]: s for s in SPEC["steps"]}
+    tracker = steps["hand_tracker"]
+    assert tracker["track_activation_threshold"] == tracker["high_conf_det_threshold"] == "$inputs.confidence"
+    assert steps["hand_class_lock"]["vote_confidence"] == "$inputs.confidence"
+    for name in ("hands_certain", "hands_locked", "hands_sure"):
+        assert list(steps[name]["operations_parameters"].values()) == ["$inputs.confidence"]
 
 
 @pytest.fixture(scope="module")
@@ -118,7 +128,28 @@ def test_barcode_boxes_and_reads_stay_aligned(live):
         assert [r["predictions"][0]["data"] for _, r in by_x] == codes
 
 
-HAND_STEPS = ("detector", "hands", "continue_confidence", "hand_confidence", "dirty_hands", "clean_hands", "clean_only",
+@pytest.mark.parametrize("confidence", [0.05, 0.5, 0.95])
+def test_barcodes_do_not_depend_on_the_confidence_slider(live, confidence):
+    img = np.array(barcode.get("code128", "ONECAM-C3", writer=ImageWriter()).render().convert("RGB"))
+    view = np.full((720, 1280, 3), 140, np.uint8)
+    img = cv2.resize(img, (420, int(420 * img.shape[0] / img.shape[1])), interpolation=cv2.INTER_AREA)
+    view[200:200 + img.shape[0], 400:820] = img
+    value = base64.b64encode(cv2.imencode(".jpg", view)[1].tobytes()).decode()
+    o = post(live, "/workflows/run_stateful", SPEC, uuid.uuid4().hex, 0, value, confidence=confidence)
+    assert [r["predictions"][0]["data"] for r in o["barcode_reads"] if r["predictions"]] == ["ONECAM-C3"]
+    assert [r["data"] for r in o["frame_reads"]["predictions"]] == ["ONECAM-C3"]
+
+
+def test_only_code_128_is_read(live):
+    """EAN-13 stands for the symbologies that are switched off in deploy/edge/code128.py."""
+    img = np.array(barcode.get("ean13", "4006381333931", writer=ImageWriter()).render().convert("RGB"))
+    value = base64.b64encode(cv2.imencode(".jpg", img)[1].tobytes()).decode()
+    o = post(live, "/workflows/run_stateful", SPEC, uuid.uuid4().hex, 0, value)
+    assert not o["frame_reads"]["predictions"] and not any(r["predictions"] for r in o["barcode_reads"])
+
+
+HAND_STEPS = ("detector", "class_confidence", "hands", "continue_confidence", "hand_confidence", "dirty_hands", "clean_hands",
+              "clean_only", "hands_certain", "dirty_and_certain", "dirty_certain", "dirty_weak", "hands_not_certain",
               "hands_judged")
 
 
@@ -128,6 +159,29 @@ def iou(a, b):
     h = min(ay + a["height"], by + b["height"]) - max(ay, by)
     inter = max(0, w) * max(0, h)
     return inter / (a["width"] * a["height"] + b["width"] * b["height"] - inter)
+
+
+@pytest.mark.parametrize("confidence", [0.5, 0.7])
+def test_no_hand_is_shown_below_the_operators_confidence(live, confidence):
+    """Real photos, also ones whose best hand score is between 0.6 x confidence and confidence: those must show no hand."""
+    folder = Path(os.environ.get("ONECAM_DATA_DIR", "data")) / "dataset/test/images"
+    photos = [f for kind, step in (("people", 2), ("clean_real", 12), ("dirty_real", 6))
+              for f in sorted(folder.glob(f"{kind}__*"))[::step]]
+    if not photos:
+        pytest.skip("no real test photos")
+    spec = {**SPEC, "outputs": SPEC["outputs"] + [{"type": "JsonField", "name": "raw", "selector": "$steps.hands.predictions"}]}
+    weak = shown = 0
+    for f in photos:
+        value, video = base64.b64encode(f.read_bytes()).decode(), uuid.uuid4().hex
+        for t in range(3):
+            o = post(live, "/workflows/run_stateful", spec, video, t, value, confidence=confidence)
+        hands = o["hands"]["predictions"]
+        best = max((p["confidence"] for p in o["raw"]["predictions"]), default=0)
+        assert all(h["confidence"] >= confidence for h in hands), f.name
+        assert {(h["class"], h["class_id"]) for h in hands} <= {("clean_hand", 1), ("dirty_hand", 3)}  # ids choose the colours
+        assert bool(hands) == (best >= confidence), f.name
+        weak, shown = weak + (0.6 * confidence <= best < confidence), shown + bool(hands)
+    assert weak and shown
 
 
 @pytest.mark.parametrize("confidence", [0.5, 0.8])
