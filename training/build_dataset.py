@@ -2,7 +2,8 @@
 
 Input, below $ONECAM_DATA_DIR:
   people, barcodes, barcodes_large, closeups, hands_dirty   YOLO folders that are already split
-  real_hands/images, real_hands/photos.json                 Open Images and Wikimedia Commons photos, judged and boxed by hand:
+  real_hands/images, real_hands/photos.json                 Open Images and Wikimedia Commons photos, labelled one by one
+                                                            (annotations/hand_photos.json):
       [{"name", "creator", "license", "license_url", "page", "boxes": [[class, left, top, width, height], ...]}, ...]
   real_val/images                                           the reserved photos, only used to remove their near-duplicates
 

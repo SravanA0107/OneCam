@@ -99,6 +99,19 @@ GTX 1650 4 GB laptop, live 1280x720 camera, full Workflow, nearly empty view. Wi
 GPU memory was free within 15 s in every case. Refreshing, and closing one of two tabs, left the session running. An unrelated WSL2
 process named like an Inference server was not affected.
 
+## What was verified, and what needs Roboflow
+
+| Function | Status | Live Roboflow access |
+|---|---|---|
+| App, launcher, sessions, camera handling | automated tests, `launcher.json`, `runtime.json` | offline for the tests; model access for live detection |
+| Dataset preparation | byte-identical rebuild from the original inputs | offline, except that person labels need the Inference server and an API key |
+| Annotation records and manifests | automated tests | offline |
+| Dataset upload | mocked API tests, the real client against a local stub, and a dry run over all 4,487 images. **This version of the script has not uploaded to Roboflow** | write access |
+| Training | recorded run in `training.json`; not repeated | write access and credits |
+| Detection, Workflow and speed figures | measured on the local server | model access |
+| Comparing the saved Workflow (`deploy/sync_workflow.py --check`) | identical to the repository when last checked | workspace access |
+| Setup with a reviewer's own account | **not tested**; the access rules come from Roboflow's documentation | model access |
+
 ## Manual checks with the live camera
 
 | Check | Status |
@@ -116,6 +129,8 @@ These were functional checks. No counts were recorded, so they add no accuracy f
 3. Some clean-hand test images from the Universe datasets are video frames next to training frames, so those figures are slightly
    optimistic. The reserved photos are not affected.
 4. Part of the person ground truth was added by a pretrained RF-DETR model, which favours RF-DETR.
-5. Tested with one camera, one laptop and one room.
-6. "Dirty" means visible surface dirt, not germs or sanitation compliance.
-7. This is a prototype, not a certified safety interlock.
+5. The real hand photos, including the reserved ones, were labelled by an AI assistant without an independent human check, so the
+   hand figures measure agreement with those labels.
+6. Tested with one camera, one laptop and one room.
+7. "Dirty" means visible surface dirt, not germs or sanitation compliance.
+8. This is a prototype, not a certified safety interlock.

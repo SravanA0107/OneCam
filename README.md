@@ -56,9 +56,8 @@ limitations: [Validation](docs/VALIDATION.md).
 
 ## Setup
 
-Needed: Windows 11 with WSL2 (Ubuntu 24.04), an NVIDIA GPU with 4 GB, Python 3.11 on Windows, a USB camera, and a Roboflow API
-key with access to the private model `onecam-v4/1`. Without that access, train your own from [the recipe](docs/DATASET.md#training)
-and set `inference.workflow_inputs.model_id` in `configs/app.yaml`.
+Needed: Windows 11 with WSL2 (Ubuntu 24.04), an NVIDIA GPU with 4 GB, Python 3.11 on Windows, a USB camera, and
+[access to the private model](#model-access).
 
 1. Inference server, in WSL2, from the repository folder. For another folder, set `INFERENCE_VENV` in
    `deploy/edge/start_edge_server.sh`.
@@ -77,8 +76,24 @@ and set `inference.workflow_inputs.model_id` in `configs/app.yaml`.
    copy .env.example .env
    ```
 
-3. Put the key in `.env` as `ROBOFLOW_API_KEY`.
+3. Put your own key in `.env` as `ROBOFLOW_API_KEY`.
 4. Set `camera.index` in `configs/app.yaml`: 0 for a single camera, usually 1 for a USB camera next to a built-in one.
+
+### Model access
+
+The model `onecam-v4/1` and the saved copy of the Workflow are private. No key is included in this repository. A reviewer needs:
+
+- a Roboflow account of their own, invited by the author to the workspace that owns the model;
+- a private API key that they create **in that workspace** (Settings, API Keys). Roboflow keys belong to a workspace, so a key from
+  another workspace cannot load the model.
+
+The key only has to run inference with this model. Access to the saved Workflow is optional, because the app sends
+`workflows/onecam_unified.json` with every request. The server downloads the model once with the reviewer's key and then runs it
+locally; Roboflow does not charge credits for self-hosted inference.
+
+Without access, everything marked "offline" in [Validation](docs/VALIDATION.md#what-was-verified-and-what-needs-roboflow) still
+runs, and another model can be trained from [the recipe](docs/DATASET.md#training) and set as
+`inference.workflow_inputs.model_id` in `configs/app.yaml`.
 
 ## Run
 
@@ -105,7 +120,7 @@ Printable test labels are in `assets/barcodes/`; print them at 100% size.
 .venv\Scripts\ruff.exe check .
 ```
 
-Seven tests in `tests/test_workflow.py` need a running server and are skipped without one. Start it in WSL2 with
+Seven tests in `tests/test_workflow.py` need a running server and model access, and are skipped without a server. Start it in WSL2 with
 `ONECAM_IDLE_EXIT_S=0 bash deploy/edge/start_edge_server.sh`. Some of them also need the test images in `ONECAM_DATA_DIR`.
 
 | Path | Content |
@@ -115,8 +130,14 @@ Seven tests in `tests/test_workflow.py` need a running server and are skipped wi
 | `configs/` | camera, timeouts, confidence, safety zone |
 | `deploy/` | Inference server with the stateful route; Workflow sync with the Roboflow workspace |
 | `training/` | dataset preparation, upload and training recipe |
+| `annotations/` | original labels with credits, and dataset manifests; no images |
 | `evaluation/`, `results/` | evaluation scripts and their recorded output |
 | `tests/` | automated tests |
 
 Documentation: [Architecture](docs/ARCHITECTURE.md), [Validation](docs/VALIDATION.md),
 [Dataset, licences and training](docs/DATASET.md).
+
+## Licence
+
+This repository is shared privately for evaluation and carries no open-source licence. Third-party images, annotations, models and
+packages keep their own terms, listed in [Dataset, licences and training](docs/DATASET.md#sources-and-licences).
