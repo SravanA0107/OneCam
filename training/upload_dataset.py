@@ -3,7 +3,7 @@
 Annotations are sent as Pascal VOC, because Roboflow ignores empty YOLO files and an image without objects would then never
 reach a dataset version.
 
-    pip install roboflow
+    pip install roboflow==1.7.5        # in a separate environment: it replaces the pinned OpenCV
     python -m training.upload_dataset --project <project id> --data <folder from build_dataset.py>
 """
 from __future__ import annotations
