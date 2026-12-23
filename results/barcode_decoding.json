@@ -1,0 +1,39 @@
+{
+ "model": "onecam-v4/1",
+ "images": 90,
+ "barcodes": 141,
+ "located": 141,
+ "readable_by_reference_decoder": 30,
+ "decoded": 30,
+ "exact": 29,
+ "wrong": [
+  {
+   "image": "test_00010.jpg",
+   "printed": "0500375822721",
+   "decoded": [
+    "500375822721"
+   ]
+  }
+ ],
+ "false_boxes_on_images_without_barcodes": 0,
+ "by_symbology": {
+  "code128": {
+   "n_gt": 97,
+   "localised": 97,
+   "decoded": 13,
+   "exact": 13
+  },
+  "ean13": {
+   "n_gt": 29,
+   "localised": 29,
+   "decoded": 12,
+   "exact": 11
+  },
+  "code39": {
+   "n_gt": 15,
+   "localised": 15,
+   "decoded": 5,
+   "exact": 5
+  }
+ }
+}

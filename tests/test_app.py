@@ -1,15 +1,10 @@
 """Operator-app unit tests with fakes: no camera or inference server needed."""
-import base64
 import time
 
 import cv2
-import numpy as np
 import pytest
-import socket
-import threading
-
 import requests
-import uvicorn
+from fakes import FULL_OUTPUT, IMG, FakeClient, LiveServer
 
 from app.camera import CONNECTED, DISCONNECTED, CameraWorker
 from app.config import Config
@@ -18,44 +13,6 @@ from app.inference import OFFLINE, ONLINE, InferenceWorker
 from app.results import parse_outputs
 from app.server import OneCam, create_app
 from app.zones import load_zones, safety_zone, save_zones
-
-IMG = np.zeros((720, 1280, 3), np.uint8)
-
-
-def jpeg_b64(color=(0, 0, 255)):
-    img = np.zeros((72, 128, 3), np.uint8)
-    img[:] = color
-    return base64.b64encode(cv2.imencode(".jpg", img)[1].tobytes()).decode()
-
-
-FULL_OUTPUT = {
-    "annotated": {"type": "base64", "value": jpeg_b64()},
-    "people": {"image": {"width": 1280, "height": 720}, "predictions": [
-        {"x": 600, "y": 400, "width": 100, "height": 300, "confidence": 0.9, "class": "person", "tracker_id": 3}]},
-    "people_in_zone": {"predictions": [
-        {"x": 600, "y": 400, "width": 100, "height": 300, "confidence": 0.9, "class": "person", "tracker_id": 3}]},
-    "zone_status": "ALERT",
-    "barcode_boxes": {"predictions": [{"x": 10, "y": 10, "width": 50, "height": 20, "confidence": 0.8},
-                                      {"x": 90, "y": 10, "width": 50, "height": 20, "confidence": 0.7}]},
-    "barcode_reads": [{"predictions": [{"x": 11, "y": 10, "data": "4006381333931"}]}, {"predictions": []}],
-    "hands": {"predictions": [{"x": 300, "y": 300, "width": 100, "height": 100, "confidence": 0.8, "class": "clean_hand"}]},
-    "dirt_marks": {"predictions": [{"x": 310, "y": 310, "width": 10, "height": 10, "confidence": 0.6, "class": "dirt_mark"}]},
-}
-
-
-class FakeClient:
-    def __init__(self, outputs=None, fail=False):
-        self.outputs, self.fail, self.calls = outputs or FULL_OUTPUT, fail, []
-        self.spec, self.spec_path = {"steps": [{"model_id": "fake-model"}]}, "workflows/fake.json"
-
-    def run(self, frame, zone, confidence, fps):
-        self.calls.append(frame.seq)
-        if self.fail:
-            raise ConnectionError("server down")
-        return [self.outputs]
-
-    def info(self):
-        return None if self.fail else {"name": "Fake", "version": "0"}
 
 
 class FakeCap:
@@ -168,7 +125,8 @@ def test_camera_backoff_is_capped():
 # ---- zones ------------------------------------------------------------------------
 def test_zone_yaml_round_trip(tmp_path):
     p = tmp_path / "zones.yaml"
-    data = {"frame_size": [1280, 720], "zones": [{"name": "safety_zone", "label": "Danger", "points": [[1, 2], [300, 2], [300, 400]]}]}
+    data = {"frame_size": [1280, 720], "zones": [
+        {"name": "safety_zone", "label": "Danger", "points": [[1, 2], [300, 2], [300, 400]]}]}
     save_zones(p, data)
     back = load_zones(p)
     assert back == data and safety_zone(back)["points"] == [[1, 2], [300, 2], [300, 400]]
@@ -229,36 +187,6 @@ STATE_KEYS = {"session", "camera", "inference", "live", "zone", "result_age_ms",
               "tracker_ids", "barcodes", "hands", "hand_status", "dirt_marks"}
 
 
-class LiveServer:
-    """Runs the real FastAPI app on an ephemeral port (no extra test dependencies)."""
-
-    def __init__(self, app):
-        sock = socket.socket()
-        sock.bind(("127.0.0.1", 0))
-        self.port = sock.getsockname()[1]
-        sock.close()
-        self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="error"))
-        self.thread = threading.Thread(target=self.server.run, daemon=True)
-
-    def __enter__(self):
-        self.thread.start()
-        for _ in range(100):
-            if self.server.started:
-                break
-            time.sleep(0.05)
-        return self
-
-    def __exit__(self, *exc):
-        self.server.should_exit = True
-        self.thread.join(5)
-
-    def get(self, path):
-        return requests.get(f"http://127.0.0.1:{self.port}{path}", timeout=5)
-
-    def post(self, path, json):
-        return requests.post(f"http://127.0.0.1:{self.port}{path}", json=json, timeout=5)
-
-
 def test_state_schema_and_control(tmp_path):
     oc = make_onecam(tmp_path, FakeClient())
     oc.camera.open_capture = lambda: FakeCap([True] * 10**5)
@@ -266,7 +194,7 @@ def test_state_schema_and_control(tmp_path):
     with LiveServer(app) as c:
         assert c.get("/health").json()["ok"] is True
         s = c.get("/api/state").json()
-        assert STATE_KEYS <= set(s) and s["live"] is False
+        assert set(s) >= STATE_KEYS and s["live"] is False
         assert {"status", "running", "fps", "latency_ms", "confidence", "server", "workflow", "models"} <= set(s["inference"])
         assert s["inference"]["models"] == ["fake-model"]
         c.post("/api/control", json={"action": "start", "page": "test-page"})
@@ -296,10 +224,9 @@ def test_no_camera_signal_placeholder(tmp_path):
 
 
 def test_unified_barcode_pairing_never_invents_values():
-    from app.results import parse_outputs
-    out = {"barcode_boxes": {"predictions": [{"x": 100, "y": 50, "width": 80, "height": 30, "confidence": 0.9, "class": "barcode"},
-                                             {"x": 300, "y": 50, "width": 80, "height": 30, "confidence": 0.8, "class": "barcode"}]},
-           "barcode_reads": [{"predictions": [{"x": 101, "y": 50, "data": "SKU-10482", "class": "barcode"}]}, {"predictions": []}]}
+    boxes = [{"x": x, "y": 50, "width": 80, "height": 30, "confidence": c, "class": "barcode"} for x, c in ((100, .9), (300, .8))]
+    read = {"x": 101, "y": 50, "data": "SKU-10482", "class": "barcode"}
+    out = {"barcode_boxes": {"predictions": boxes}, "barcode_reads": [{"predictions": [read]}, {"predictions": []}]}
     r = parse_outputs(out, 1, 0.0)
     assert [b["value"] for b in r.barcodes] == ["SKU-10482", None]
 
@@ -364,7 +291,8 @@ def test_smoother_hand_majority_tie_gone_and_reset():
     assert v.update(0.2, "CLEAR", "DIRTY")[1] == "DIRTY"   # tie -> DIRTY
     assert v.update(0.4, "CLEAR", "CLEAN")[1] == "CLEAN"
     assert v.update(1.2, "CLEAR", "NONE")[1] == "NONE"     # hand gone
-    v.update(2.0, "ALERT", "DIRTY"); v.reset()
+    v.update(2.0, "ALERT", "DIRTY")
+    v.reset()
     assert v.update(2.1, "CLEAR", "NONE") == ("CLEAR", "NONE")
 
 
@@ -406,6 +334,7 @@ def test_workflow_gets_the_processed_frame_rate_not_the_camera_rate(tmp_path):
 
 def test_first_request_and_first_after_a_failure_may_load_the_model(monkeypatch):
     from pathlib import Path
+
     from app.inference import WorkflowClient
     client = WorkflowClient("http://x", "", Path(__file__).parents[1] / "workflows/onecam_unified.json", timeout=10)
     frame, seen, status = LatestFrame().put(IMG), [], [200, 200, 500, 200, 200]

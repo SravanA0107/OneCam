@@ -18,9 +18,7 @@ def predictions(value: Any) -> list[dict]:
     if isinstance(value, list):
         out: list[dict] = []
         for item in value:
-            if isinstance(item, dict) and "predictions" in item:
-                out.extend(predictions(item))
-            elif isinstance(item, list):
+            if isinstance(item, dict) and "predictions" in item or isinstance(item, list):
                 out.extend(predictions(item))
             elif isinstance(item, dict):
                 out.append(item)

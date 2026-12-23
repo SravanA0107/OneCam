@@ -1,7 +1,7 @@
 """Copy workflows/onecam_unified.json to the private Workflow on Roboflow, then read it back and compare.
 
-    python scripts/sync_workflow.py --id <workflow document id>            # update and compare
-    python scripts/sync_workflow.py --check                                # compare only
+    python deploy/sync_workflow.py --id <workflow document id>            # update and compare
+    python deploy/sync_workflow.py --check                                # compare only
 """
 import argparse
 import json

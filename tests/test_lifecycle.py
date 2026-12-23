@@ -4,7 +4,7 @@ import time
 
 import pytest
 import requests
-from test_app import IMG, FakeClient, LiveServer
+from fakes import IMG, FakeClient, LiveServer
 
 from app.camera import OFF, CameraWorker
 from app.config import Config

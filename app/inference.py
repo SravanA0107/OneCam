@@ -9,8 +9,9 @@ import statistics
 import threading
 import time
 from collections import deque
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import cv2
 import numpy as np
@@ -232,7 +233,7 @@ class InferenceWorker:
                 continue
             try:
                 self.step()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 log.exception("inference loop error")
                 self._sleep(1.0)
 

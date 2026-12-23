@@ -1,11 +1,12 @@
 """Camera capture thread with an explicit reconnect state machine. The device is open only between start() and stop()."""
 from __future__ import annotations
 
+import contextlib
 import logging
 import threading
 import time
 from collections import deque
-from typing import Callable
+from collections.abc import Callable
 
 import cv2
 
@@ -91,10 +92,8 @@ class CameraWorker:
 
     def _fail(self, why: str) -> None:
         if self.cap is not None:
-            try:
+            with contextlib.suppress(Exception):
                 self.cap.release()
-            except Exception:  # noqa: BLE001
-                pass
             self.cap = None
         if self._status == CONNECTED:
             log.warning("camera %s; reconnecting", why)
@@ -134,7 +133,7 @@ class CameraWorker:
             while not self._stop.is_set():
                 try:
                     self.step()
-                except Exception:  # noqa: BLE001
+                except Exception:
                     log.exception("camera loop error")
                     self._fail("exception")
         finally:  # the thread that uses the device releases it, also when stop() came while it was being opened

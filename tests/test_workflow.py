@@ -136,7 +136,7 @@ def test_dirty_hand_wins_over_overlapping_clean_hand(live, confidence):
     spec = {"version": "1.0", "inputs": SPEC["inputs"], "steps": steps, "outputs": [
         {"type": "JsonField", "name": "raw", "selector": "$steps.hands.predictions"},
         {"type": "JsonField", "name": "judged", "selector": "$steps.hands_judged.predictions"}]}
-    folder = Path(os.environ.get("ONECAM_DATA_DIR", "data")) / "v5/test/images"
+    folder = Path(os.environ.get("ONECAM_DATA_DIR", "data")) / "dataset/test/images"
     photos = sorted(folder.glob("dirty_real__*"))[:12]
     if not photos:
         pytest.skip("no real test photos")

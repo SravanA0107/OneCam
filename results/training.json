@@ -1,0 +1,98 @@
+{
+ "model": "onecam-v4/1",
+ "model_type": "rfdetr-medium",
+ "status": "finished",
+ "minutes": 29.5,
+ "target_epochs": 18,
+ "validation_metrics": {
+  "map50": 83.21,
+  "precision": 85.5,
+  "recall": 80.6
+ },
+ "epochs": [
+  {
+   "epoch": 0,
+   "map50": 81.75,
+   "map50_95": 64.17,
+   "precision": 82.2,
+   "recall": 78.8
+  },
+  {
+   "epoch": 1,
+   "map50": 82.12,
+   "map50_95": 64.97,
+   "precision": 87.5,
+   "recall": 77.7
+  },
+  {
+   "epoch": 2,
+   "map50": 82.39,
+   "map50_95": 65.15,
+   "precision": 83.9,
+   "recall": 78.9
+  },
+  {
+   "epoch": 3,
+   "map50": 81.98,
+   "map50_95": 64.97,
+   "precision": 81.2,
+   "recall": 79.4
+  },
+  {
+   "epoch": 4,
+   "map50": 82.64,
+   "map50_95": 65.41,
+   "precision": 86.3,
+   "recall": 76.9
+  },
+  {
+   "epoch": 5,
+   "map50": 83.21,
+   "map50_95": 65.63,
+   "precision": 82.7,
+   "recall": 80.8
+  },
+  {
+   "epoch": 6,
+   "map50": 82.89,
+   "map50_95": 65.49,
+   "precision": 84.8,
+   "recall": 77.1
+  },
+  {
+   "epoch": 7,
+   "map50": 82.48,
+   "map50_95": 65.58,
+   "precision": 86,
+   "recall": 77.8
+  },
+  {
+   "epoch": 8,
+   "map50": 82.5,
+   "map50_95": 65.54,
+   "precision": 85.3,
+   "recall": 77.6
+  },
+  {
+   "epoch": 9,
+   "map50": 82.14,
+   "map50_95": 65.06,
+   "precision": 85.6,
+   "recall": 77.6
+  },
+  {
+   "epoch": 10,
+   "map50": 82.62,
+   "map50_95": 64.82,
+   "precision": 85.5,
+   "recall": 78.2
+  },
+  {
+   "epoch": 11,
+   "map50": 82.15,
+   "map50_95": 64.57,
+   "precision": 83.9,
+   "recall": 77.2
+  }
+ ]
+}

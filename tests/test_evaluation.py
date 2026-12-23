@@ -1,12 +1,8 @@
 """The evaluation maths on small hand-checked cases. No server needed."""
-import sys
-from pathlib import Path
-
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "evaluation"))
-import box_stability as st  # noqa: E402
-import evaluate as ev  # noqa: E402
+from evaluation import box_stability as st
+from evaluation import evaluate as ev
 
 A, B, FAR = [0, 0, .4, .4], [.5, .5, .9, .9], [.0, .6, .2, .9]
 

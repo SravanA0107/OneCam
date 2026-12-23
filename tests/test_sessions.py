@@ -1,17 +1,14 @@
 """Workflow state between frames: engine sessions on the server, session changes in the app. No server needed."""
-import sys
 import threading
 import time
-from pathlib import Path
 
 import cv2
+import engine_sessions as mod
 import numpy as np
 import pytest
 
-REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "deploy/edge"))
-import engine_sessions as mod  # noqa: E402
-from app.inference import WorkflowClient  # noqa: E402
+from app.config import REPO_ROOT
+from app.inference import WorkflowClient
 
 
 class FakeEngine:
@@ -90,7 +87,7 @@ def test_requests_of_one_session_do_not_overlap():
 
 @pytest.fixture
 def client():
-    return WorkflowClient("http://x", "", REPO / "workflows/onecam_unified.json")
+    return WorkflowClient("http://x", "", REPO_ROOT / "workflows/onecam_unified.json")
 
 
 def test_scene_cut_starts_new_session_but_brightness_and_motion_do_not(client):

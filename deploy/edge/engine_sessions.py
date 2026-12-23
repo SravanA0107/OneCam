@@ -11,7 +11,8 @@ import json
 import threading
 import time
 from collections import OrderedDict
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 
 def _is_image(value: Any) -> bool:

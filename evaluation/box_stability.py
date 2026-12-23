@@ -1,6 +1,6 @@
 """Box stability on replayed clips: the same Workflow without and with state kept between frames.
 
-    python evaluation/box_stability.py --clips 3 --fps 8        # needs the Inference server and $ONECAM_DATA_DIR
+    python -m evaluation.box_stability        # needs the Inference server and $ONECAM_DATA_DIR
 
 Clips are rendered from still test images: slow drift and hand tremor, sensor noise, brightness flicker, blur, an
 abrupt exit, and a clean hand that turns dirty (the painted twin of the same photo). The motion is known, so jitter is
@@ -13,7 +13,6 @@ import base64
 import json
 import os
 import statistics
-import sys
 import time
 import uuid
 from pathlib import Path
@@ -22,11 +21,10 @@ import cv2
 import numpy as np
 import requests
 
-REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO))
-from app.config import load_config  # noqa: E402
+from app.config import REPO_ROOT, load_config
+from evaluation.evaluate import iou
 
-FPS, W, H, PHOTO = 8, 1280, 720, 640
+FPS, W, H, PHOTO = 8, 1280, 720, 640  # the app analyses 8 to 9 frames per second
 FULL_ZONE = [[1, 1], [W - 1, 1], [W - 1, H - 1], [1, H - 1]]
 HANDS = ("clean_hand", "dirty_hand")
 GROUPS = {"person": ("person",), "hand": HANDS}
@@ -138,14 +136,6 @@ def run_clip(post, spec: dict, clip: dict, confidence: float, model_id: str | No
 
 
 # -- metrics -----------------------------------------------------------------------------------------------
-def iou(a, b) -> float:
-    w, h = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
-    if w <= 0 or h <= 0:
-        return 0.0
-    area = lambda r: (r[2] - r[0]) * (r[3] - r[1])  # noqa: E731
-    return w * h / (area(a) + area(b) - w * h)
-
-
 def link(prev: list[dict], cur: list[dict], thr: float = 0.3) -> list[tuple[int, int]]:
     """Greedy one-to-one IoU matching in photo coordinates."""
     pairs = sorted(((iou(a["xyxy"], b["xyxy"]), i, j) for i, a in enumerate(prev) for j, b in enumerate(cur)),
@@ -233,14 +223,11 @@ def summarise(clips: list[dict], runs: dict[str, dict]) -> dict:
 
 
 def main() -> None:
-    global FPS
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--clips", type=int, default=3, help="clips per kind (person, hand, switch, fast)")
-    ap.add_argument("--fps", type=int, default=FPS, help="frame rate of the clips, as analysed by the app")
     ap.add_argument("--confidence", type=float, default=0.5)
-    ap.add_argument("--out", type=Path, default=REPO / "results/box_stability.json")
+    ap.add_argument("--out", type=Path, default=REPO_ROOT / "results/box_stability.json")
     a = ap.parse_args()
-    FPS = a.fps
     cfg = load_config()
     spec = with_drawn_output(json.loads(cfg.workflow_path.read_text(encoding="utf-8")))
     clips = build_clips(Path(os.environ.get("ONECAM_DATA_DIR") or "data"), a.clips)

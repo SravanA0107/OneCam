@@ -3,13 +3,12 @@
 Each label is shown in a 1280x720 frame at several heights, straight and tilted, with noise and slight blur. The
 expected text comes from decoding the full-resolution render.
 
-    python evaluation/barcode_labels.py --out results/barcode_labels.json
+    python -m evaluation.barcode_labels --out results/barcode_labels.json
 """
 from __future__ import annotations
 
 import argparse
 import json
-import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -18,12 +17,10 @@ import numpy as np
 import pypdfium2
 import zxingcpp
 
-REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO))
-from app.config import load_config  # noqa: E402
-from app.frames import LatestFrame  # noqa: E402
-from app.inference import WorkflowClient  # noqa: E402
-from app.results import parse_outputs  # noqa: E402
+from app.config import REPO_ROOT, load_config
+from app.frames import LatestFrame
+from app.inference import WorkflowClient
+from app.results import parse_outputs
 
 HEIGHTS, TILTS = (0.95, 0.70, 0.45, 0.30), (0, 6)
 ZONE = [[0, 0], [1279, 0], [1279, 719]]
@@ -54,7 +51,7 @@ def scene(label: np.ndarray, height: float, tilt: float, rng: np.random.Generato
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--pdf", type=Path, default=REPO / "assets/barcodes/onecam_10_barcodes.pdf")
+    ap.add_argument("--pdf", type=Path, default=REPO_ROOT / "assets/barcodes/onecam_10_barcodes.pdf")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     cfg = load_config()

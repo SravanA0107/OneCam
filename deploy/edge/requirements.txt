@@ -1,0 +1,5 @@
+# Inference server environment (WSL2, Python 3.12). Choose the torch build that matches the NVIDIA driver.
+torch==2.15.0
+torchvision==0.29.2
+inference==1.11.0
+inference-models==0.45.0

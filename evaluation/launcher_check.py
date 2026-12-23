@@ -1,11 +1,11 @@
 """Start_OneCam.bat from launch to the last closed tab, with a real browser, camera, GPU and WSL2 (Windows).
 
-    pip install playwright        (no browser download needed: it drives the installed Chrome)
-    python evaluation/launcher_test.py --out results/launcher.json
+    python -m evaluation.launcher_check --out results/launcher.json
 
-The launcher opens a separate Chrome window with a temporary profile. Each scenario ends the session in another way and then
+The launcher opens the installed Chrome with a temporary profile. Each scenario ends the session in another way and then
 waits until nothing of OneCam is left: app process, camera, wsl.exe, the processes inside WSL2 and GPU memory. Then it opens
-the camera itself, which fails if anything still holds it. Another process in WSL2, named like an Inference server, must survive all of it.
+the camera itself, which fails if anything still holds it. Another process in WSL2, named like an Inference server, must
+survive all of it.
 Close OneCam first. No picture is saved.
 """
 from __future__ import annotations
@@ -14,7 +14,6 @@ import argparse
 import json
 import os
 import subprocess
-import sys
 import tempfile
 import time
 from pathlib import Path
@@ -23,9 +22,7 @@ import cv2
 import requests
 from playwright.sync_api import sync_playwright
 
-REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO))
-from app.config import load_config  # noqa: E402
+from app.config import REPO_ROOT, load_config
 
 APP = "http://127.0.0.1:8600"
 CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe"
@@ -100,13 +97,15 @@ class Browser:
 
     def __init__(self, play, profile: str) -> None:
         self.play, self.profile, self.cdp = play, profile, None
-        self.env = {**os.environ, "BROWSER": f'"{CHROME}" --user-data-dir="{Path(profile).as_posix()}" --no-first-run --no-default-browser-check '
-                                             f"--disable-extensions --disable-sync --window-position=-20000,0 "
-                                             f"--remote-debugging-port={CDP_PORT} %s &"}
+        command = [f'"{CHROME}"', f'--user-data-dir="{Path(profile).as_posix()}"', "--no-first-run",
+                   "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--window-position=-20000,0",
+                   f"--remote-debugging-port={CDP_PORT}", "%s", "&"]
+        self.env = {**os.environ, "BROWSER": " ".join(command)}
 
     def launch(self) -> None:
-        r = subprocess.run(["cmd", "/c", str(REPO / "Start_OneCam.bat")], env=self.env, timeout=90, cwd=tempfile.gettempdir(),
-                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        r = subprocess.run(["cmd", "/c", str(REPO_ROOT / "Start_OneCam.bat")], env=self.env, timeout=90,
+                           cwd=tempfile.gettempdir(), stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         assert r.returncode == 0, "launcher failed"
 
     def open(self, tabs: int = 1):
@@ -231,13 +230,15 @@ def main() -> None:
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()
     wait(lambda: not app_processes(), 75)  # an app without a page ends after a minute
-    other = subprocess.Popen(["wsl.exe", "-e", "bash", "-c", "exec -a 'uvicorn serve_app:app' sleep 3600"], stdin=subprocess.DEVNULL)
+    other = subprocess.Popen(["wsl.exe", "-e", "bash", "-c", "exec -a 'uvicorn serve_app:app' sleep 3600"],
+                             stdin=subprocess.DEVNULL)
     results = {}
     try:
         for scenario in SCENARIOS:
             if a.only and a.only != scenario.__name__:
                 continue
-            with tempfile.TemporaryDirectory(prefix="onecam-chrome-", ignore_cleanup_errors=True) as profile, sync_playwright() as play:
+            folder = tempfile.TemporaryDirectory(prefix="onecam-chrome-", ignore_cleanup_errors=True)
+            with folder as profile, sync_playwright() as play:
                 b = Browser(play, profile)
                 try:
                     results[scenario.__name__] = scenario(b)

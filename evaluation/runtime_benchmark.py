@@ -1,12 +1,10 @@
-"""Lifecycle, recovery and resource test with the real camera, GPU and Inference server (Windows).
+"""Start-up, recovery and resource use with the real camera, GPU and Inference server (Windows).
 
-    python evaluation/lifecycle_test.py --cycles 3 --minutes 3 --out results/lifecycle.json
+    python -m evaluation.runtime_benchmark --cycles 6 --minutes 2
 
-It runs its own app that stays alive between the cycles, and plays the part of the page: start, heartbeats, stop. Per cycle it checks that the camera and the GPU are released, in
-turn after Stop and after the heartbeats just end (a crashed browser). Then it runs for --minutes, kills the Inference
-server half way, and records speed, CPU and memory. The camera counts as released when the thread that owns it has ended; the
-driver allows one user at a time, so a leaked handle would also make the next cycle fail.
-No picture is saved. Close OneCam first.
+It runs its own app and plays the part of the page. Every cycle ends in turn with Stop or with silence (a crashed browser),
+and measures how long the camera and the GPU take to become free. Then one session runs for --minutes, and the Inference
+server is killed half way. No picture is saved. Close OneCam first.
 """
 from __future__ import annotations
 
@@ -24,9 +22,10 @@ from pathlib import Path
 import requests
 import yaml
 
+from app.config import REPO_ROOT
+
 APP = "http://127.0.0.1:8600"
-PAGE = "lifecycle-test"
-REPO = Path(__file__).resolve().parents[1]
+PAGE = "benchmark-page"
 
 
 def camera_in_use() -> bool:
@@ -43,7 +42,8 @@ def gpu_mib() -> int:
 
 def app_usage() -> dict:
     ps = ("$p=Get-Process -Id (Get-NetTCPConnection -LocalPort 8600 -State Listen).OwningProcess;"
-          "\"$($p.CPU.ToString([cultureinfo]::InvariantCulture)) $([int]($p.PrivateMemorySize64/1MB)) $($p.Threads.Count) $($p.HandleCount)\"")
+          "\"$($p.CPU.ToString([cultureinfo]::InvariantCulture)) $([int]($p.PrivateMemorySize64/1MB)) "
+          "$($p.Threads.Count) $($p.HandleCount)\"")
     cpu, mib, threads, handles = run("powershell", "-NoProfile", "-Command", ps).split()
     return {"cpu_s": float(cpu), "memory_mib": int(mib), "threads": int(threads), "handles": int(handles)}
 
@@ -82,11 +82,11 @@ class Page:
 
 
 def start_app(folder: str) -> subprocess.Popen:
-    cfg = yaml.safe_load((REPO / "configs" / "app.yaml").read_text(encoding="utf-8"))
+    cfg = yaml.safe_load((REPO_ROOT / "configs" / "app.yaml").read_text(encoding="utf-8"))
     cfg["session"]["exit_after_s"] = 3600
     path = Path(folder) / "app.yaml"
     path.write_text(yaml.safe_dump(cfg))
-    app = subprocess.Popen([sys.executable, "-m", "app"], cwd=REPO, env={**os.environ, "ONECAM_CONFIG": str(path)})
+    app = subprocess.Popen([sys.executable, "-m", "app"], cwd=REPO_ROOT, env={**os.environ, "ONECAM_CONFIG": str(path)})
     for _ in range(60):
         time.sleep(0.5)
         assert app.poll() is None, "the app did not start; is OneCam already running?"
@@ -102,7 +102,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cycles", type=int, default=3)
     ap.add_argument("--minutes", type=float, default=3)
-    ap.add_argument("--out", type=Path, default=REPO / "results" / "lifecycle.json")
+    ap.add_argument("--out", type=Path, default=REPO_ROOT / "results" / "runtime.json")
     a = ap.parse_args()
     with tempfile.TemporaryDirectory() as folder:
         app = start_app(folder)

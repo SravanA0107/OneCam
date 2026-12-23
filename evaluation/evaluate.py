@@ -5,22 +5,20 @@ clean/dirty decision: a hand is dirty when a dirty_hand box on it reaches `--dir
 also when a dirt_mark lies inside its box (the operator page).
 Real and synthetic sources are never pooled. The source is the file-name prefix before "__".
 
-    python evaluation/evaluate.py --model onecam-v4/1 --data <split with images/ and labels/> --out results/test.json
+    python -m evaluation.evaluate --model onecam-v4/1 --data <split with images/ and labels/> --out results/test.json
 """
 from __future__ import annotations
 
 import argparse
 import base64
 import json
-import sys
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import requests
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.config import load_config  # noqa: E402
+from app.config import load_config
 
 CLASSES = ["person", "barcode", "clean_hand", "dirty_hand", "dirt_mark"]
 HANDS = ("clean_hand", "dirty_hand")

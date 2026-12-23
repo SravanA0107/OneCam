@@ -1,0 +1,13 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "deploy/edge"]
+
+[tool.ruff]
+line-length = 130
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "BLE", "UP", "SIM", "RUF100"]
+ignore = ["B008", "B905"]  # FastAPI's Body(...) defaults; zip without strict
+
+[tool.ruff.lint.per-file-ignores]
+"deploy/edge/serve_app.py" = ["E402"]  # core dumps are turned off before anything else is imported
