@@ -1,0 +1,34 @@
+{
+ "note": "One session with the USB camera, printed labels and the author, 23 December 2026. Numbers only; no pictures were recorded.",
+ "confidence": 0.7,
+ "frames": 276,
+ "seconds": 45.0,
+ "frames_per_second": 6.1,
+ "request_ms_median": 156.0,
+ "printed_labels": {
+  "PALLET-00251": {
+   "frames_from_first_to_last_read": 35,
+   "read_in_frames": 31,
+   "read_from_the_detector_crop": 31,
+   "value_shown_in_frames": 34,
+   "detector_score_median": 0.2,
+   "detector_score_max": 0.89,
+   "frames_with_score_at_the_slider": 3
+  },
+  "SKU-10482": {
+   "frames_from_first_to_last_read": 22,
+   "read_in_frames": 22,
+   "read_from_the_detector_crop": 20,
+   "value_shown_in_frames": 21,
+   "detector_score_median": 0.09,
+   "detector_score_max": 0.16,
+   "frames_with_score_at_the_slider": 0
+  }
+ },
+ "misread_values_returned_by_the_decoder": 3,
+ "wrong_values_shown": 0,
+ "frames_with_person": 275,
+ "frames_hand_clean": 147,
+ "frames_hand_dirty": 23,
+ "frames_with_dirt_mark": 18
+}

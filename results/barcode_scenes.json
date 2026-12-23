@@ -1,0 +1,65 @@
+{
+ "confidence": 0.7,
+ "scenes": 100,
+ "all": {
+  "codes": 229,
+  "value_shown": 124,
+  "unreadable_shown": 97,
+  "detector_score_below_slider": 12
+ },
+ "wrong_values": 0,
+ "scenes_without_label": 20,
+ "boxes_without_label": 0,
+ "by_label": {
+  "sheet of 5 large labels": {
+   "codes": 97,
+   "value_shown": 66,
+   "unreadable_shown": 29,
+   "detector_score_below_slider": 3
+  },
+  "large label, 190 mm": {
+   "codes": 20,
+   "value_shown": 14,
+   "unreadable_shown": 2,
+   "detector_score_below_slider": 8
+  },
+  "sheet of 5 small labels": {
+   "codes": 92,
+   "value_shown": 32,
+   "unreadable_shown": 58,
+   "detector_score_below_slider": 0
+  },
+  "small label, 92 mm": {
+   "codes": 20,
+   "value_shown": 12,
+   "unreadable_shown": 8,
+   "detector_score_below_slider": 1
+  }
+ },
+ "by_narrowest_bar": {
+  "1.5 to 2 px": {
+   "codes": 55,
+   "value_shown": 37,
+   "unreadable_shown": 16,
+   "detector_score_below_slider": 2
+  },
+  "2 to 3 px": {
+   "codes": 59,
+   "value_shown": 51,
+   "unreadable_shown": 7,
+   "detector_score_below_slider": 3
+  },
+  "3 px or more": {
+   "codes": 10,
+   "value_shown": 7,
+   "unreadable_shown": 1,
+   "detector_score_below_slider": 3
+  },
+  "under 1.5 px": {
+   "codes": 105,
+   "value_shown": 29,
+   "unreadable_shown": 73,
+   "detector_score_below_slider": 4
+  }
+ }
+}

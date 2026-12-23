@@ -1,6 +1,6 @@
 {
- "model": "onecam-v4/1",
- "confidence": 0.5,
+ "model": "models/onecam-v4",
+ "confidence": 0.7,
  "dirty_ratio": 0.6,
  "sources": {
   "barcodes": {
@@ -9,11 +9,15 @@
     "barcode": {
      "objects": 141,
      "AP50": 1.0,
-     "found": 141,
+     "found": 140,
      "false_boxes": 0
     }
    },
    "hand_decision": {
+    "hands_found": [
+     0,
+     0
+    ],
     "dirty_hands_called_dirty": [
      0,
      0
@@ -24,6 +28,10 @@
     ]
    },
    "hand_decision_with_marks": {
+    "hands_found": [
+     0,
+     0
+    ],
     "dirty_hands_called_dirty": [
      0,
      0
@@ -45,6 +53,10 @@
     }
    },
    "hand_decision": {
+    "hands_found": [
+     0,
+     0
+    ],
     "dirty_hands_called_dirty": [
      0,
      0
@@ -55,6 +67,10 @@
     ]
    },
    "hand_decision_with_marks": {
+    "hands_found": [
+     0,
+     0
+    ],
     "dirty_hands_called_dirty": [
      0,
      0
@@ -71,45 +87,53 @@
     "person": {
      "objects": 137,
      "AP50": 0.916,
-     "found": 114,
-     "false_boxes": 20
+     "found": 98,
+     "false_boxes": 9
     },
     "clean_hand": {
      "objects": 286,
      "AP50": 0.877,
-     "found": 220,
-     "false_boxes": 21
+     "found": 199,
+     "false_boxes": 11
     },
     "dirty_hand": {
      "objects": 0,
      "AP50": null,
      "found": 0,
-     "false_boxes": 14
+     "false_boxes": 5
     },
     "dirt_mark": {
      "objects": 0,
      "AP50": null,
      "found": 0,
-     "false_boxes": 12
+     "false_boxes": 1
     }
    },
    "hand_decision": {
+    "hands_found": [
+     204,
+     286
+    ],
     "dirty_hands_called_dirty": [
      0,
      0
     ],
     "clean_hands_called_dirty": [
-     18,
+     5,
      286
     ]
    },
    "hand_decision_with_marks": {
+    "hands_found": [
+     204,
+     286
+    ],
     "dirty_hands_called_dirty": [
      0,
      0
     ],
     "clean_hands_called_dirty": [
-     19,
+     5,
      286
     ]
    }
@@ -120,39 +144,41 @@
     "person": {
      "objects": 89,
      "AP50": 0.988,
-     "found": 81,
-     "false_boxes": 4
+     "found": 79,
+     "false_boxes": 2
     },
     "clean_hand": {
      "objects": 35,
      "AP50": 0.931,
-     "found": 31,
-     "false_boxes": 2
-    },
-    "dirt_mark": {
-     "objects": 0,
-     "AP50": null,
-     "found": 0,
+     "found": 29,
      "false_boxes": 1
     }
    },
    "hand_decision": {
+    "hands_found": [
+     29,
+     35
+    ],
     "dirty_hands_called_dirty": [
      0,
      0
     ],
     "clean_hands_called_dirty": [
-     1,
+     0,
      35
     ]
    },
    "hand_decision_with_marks": {
+    "hands_found": [
+     29,
+     35
+    ],
     "dirty_hands_called_dirty": [
      0,
      0
     ],
     "clean_hands_called_dirty": [
-     1,
+     0,
      35
     ]
    }
@@ -163,45 +189,53 @@
     "person": {
      "objects": 30,
      "AP50": 0.908,
-     "found": 28,
-     "false_boxes": 5
+     "found": 25,
+     "false_boxes": 2
     },
     "clean_hand": {
      "objects": 11,
      "AP50": 0.2,
-     "found": 8,
-     "false_boxes": 37
+     "found": 7,
+     "false_boxes": 25
     },
     "dirty_hand": {
      "objects": 88,
      "AP50": 0.737,
-     "found": 40,
-     "false_boxes": 3
+     "found": 33,
+     "false_boxes": 1
     },
     "dirt_mark": {
      "objects": 220,
      "AP50": 0.283,
-     "found": 41,
-     "false_boxes": 30
+     "found": 14,
+     "false_boxes": 4
     }
    },
    "hand_decision": {
+    "hands_found": [
+     65,
+     99
+    ],
     "dirty_hands_called_dirty": [
-     51,
+     33,
      88
     ],
     "clean_hands_called_dirty": [
-     2,
+     1,
      11
     ]
    },
    "hand_decision_with_marks": {
+    "hands_found": [
+     65,
+     99
+    ],
     "dirty_hands_called_dirty": [
-     53,
+     33,
      88
     ],
     "clean_hands_called_dirty": [
-     2,
+     1,
      11
     ]
    }
@@ -212,45 +246,53 @@
     "person": {
      "objects": 279,
      "AP50": 0.973,
-     "found": 257,
-     "false_boxes": 17
+     "found": 251,
+     "false_boxes": 11
     },
     "clean_hand": {
      "objects": 266,
      "AP50": 0.969,
-     "found": 252,
-     "false_boxes": 42
+     "found": 240,
+     "false_boxes": 24
     },
     "dirty_hand": {
      "objects": 77,
      "AP50": 0.954,
-     "found": 70,
+     "found": 67,
      "false_boxes": 2
     },
     "dirt_mark": {
      "objects": 183,
      "AP50": 0.539,
-     "found": 96,
-     "false_boxes": 44
+     "found": 58,
+     "false_boxes": 18
     }
    },
    "hand_decision": {
+    "hands_found": [
+     315,
+     343
+    ],
     "dirty_hands_called_dirty": [
-     72,
+     67,
      77
     ],
     "clean_hands_called_dirty": [
-     4,
+     2,
      266
     ]
    },
    "hand_decision_with_marks": {
+    "hands_found": [
+     315,
+     343
+    ],
     "dirty_hands_called_dirty": [
-     72,
+     67,
      77
     ],
     "clean_hands_called_dirty": [
-     4,
+     2,
      266
     ]
    }
@@ -261,14 +303,14 @@
     "person": {
      "objects": 1,
      "AP50": 0.25,
-     "found": 1,
-     "false_boxes": 3
+     "found": 0,
+     "false_boxes": 0
     },
     "clean_hand": {
      "objects": 0,
      "AP50": null,
      "found": 0,
-     "false_boxes": 3
+     "false_boxes": 2
     },
     "dirty_hand": {
      "objects": 0,
@@ -280,10 +322,14 @@
      "objects": 0,
      "AP50": null,
      "found": 0,
-     "false_boxes": 3
+     "false_boxes": 2
     }
    },
    "hand_decision": {
+    "hands_found": [
+     0,
+     0
+    ],
     "dirty_hands_called_dirty": [
      0,
      0
@@ -294,6 +340,10 @@
     ]
    },
    "hand_decision_with_marks": {
+    "hands_found": [
+     0,
+     0
+    ],
     "dirty_hands_called_dirty": [
      0,
      0
@@ -310,22 +360,16 @@
     "person": {
      "objects": 65,
      "AP50": 0.955,
-     "found": 62,
+     "found": 59,
      "false_boxes": 8
     },
     "clean_hand": {
      "objects": 0,
      "AP50": null,
      "found": 0,
-     "false_boxes": 9
+     "false_boxes": 7
     },
     "dirty_hand": {
-     "objects": 0,
-     "AP50": null,
-     "found": 0,
-     "false_boxes": 1
-    },
-    "dirt_mark": {
      "objects": 0,
      "AP50": null,
      "found": 0,
@@ -333,6 +377,10 @@
     }
    },
    "hand_decision": {
+    "hands_found": [
+     0,
+     0
+    ],
     "dirty_hands_called_dirty": [
      0,
      0
@@ -343,6 +391,10 @@
     ]
    },
    "hand_decision_with_marks": {
+    "hands_found": [
+     0,
+     0
+    ],
     "dirty_hands_called_dirty": [
      0,
      0

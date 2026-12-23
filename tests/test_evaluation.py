@@ -30,8 +30,14 @@ def test_class_scores_use_the_operating_confidence():
 def test_a_weak_dirty_box_decides_the_hand():
     truth = {"dirty_hand": [A], "clean_hand": [B]}
     images = [([pred("clean_hand", .6, A), pred("dirty_hand", .35, A), pred("dirty_hand", .2, B)], truth)]
-    assert ev.hand_decisions(images, .5, .6, False) == {"dirty_hands_called_dirty": [1, 1], "clean_hands_called_dirty": [0, 1]}
+    assert ev.hand_decisions(images, .5, .6, False) == {
+        "hands_found": [1, 2], "dirty_hands_called_dirty": [1, 1], "clean_hands_called_dirty": [0, 1]}
     assert ev.hand_decisions(images, .5, 1.0, False)["dirty_hands_called_dirty"] == [0, 1]
+
+
+def test_a_hand_that_never_reaches_the_confidence_is_not_counted():
+    images = [([pred("clean_hand", .4, A), pred("dirty_hand", .45, A)], {"dirty_hand": [A], "clean_hand": []})]
+    assert ev.hand_decisions(images, .5, .6, False)["dirty_hands_called_dirty"] == [0, 1]
 
 
 def test_a_dirt_mark_inside_a_clean_hand_box_counts_only_for_the_operator_rule():

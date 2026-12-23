@@ -1,8 +1,8 @@
 """Score the detector on a held-out YOLO split, per image source, through the local Inference server.
 
 Reports per class AP50, and the objects found and false boxes at the operating confidence. Also reports the per-hand
-clean/dirty decision: a hand is dirty when a dirty_hand box on it reaches `--dirty-ratio` x confidence (the Workflow), or
-also when a dirt_mark lies inside its box (the operator page).
+clean/dirty decision: a hand counts once a hand box, clean or dirty, reaches the confidence. It is dirty when a dirty_hand box
+on it reaches `--dirty-ratio` x confidence (the Workflow), or also when a dirt_mark lies inside its box (the operator page).
 Real and synthetic sources are never pooled. The source is the file-name prefix before "__".
 
     python -m evaluation.evaluate --model models/onecam-v4 --data <split with images/ and labels/> --out results/test.json
@@ -77,10 +77,11 @@ def class_scores(images: list[tuple[list[dict], dict[str, list[Box]]]], name: st
 
 def hand_decisions(images, confidence: float, dirty_ratio: float, use_marks: bool) -> dict:
     """[called dirty, labelled hands] for truly dirty and truly clean hands; a box belongs to a hand at IoU >= 0.5."""
-    counts = {name: [0, 0] for name in HANDS}
+    counts, found = {name: [0, 0] for name in HANDS}, 0
     for predictions, truth in images:
-        dirty = [p["box"] for p in predictions
-                 if p["class"] == "dirty_hand" and p["confidence"] >= dirty_ratio * confidence]
+        certain = [p["box"] for p in predictions if p["class"] in HANDS and p["confidence"] >= confidence]
+        dirty = [p["box"] for p in predictions if p["class"] == "dirty_hand" and p["confidence"] >= dirty_ratio * confidence
+                 and any(iou(p["box"], box) >= 0.5 for box in certain)]
         if use_marks:
             sure = [p for p in predictions if p["confidence"] >= confidence]
             marks = [p["box"] for p in sure if p["class"] == "dirt_mark"]
@@ -89,7 +90,10 @@ def hand_decisions(images, confidence: float, dirty_ratio: float, use_marks: boo
             for hand in truth[name]:
                 counts[name][0] += any(iou(hand, box) >= 0.5 for box in dirty)
                 counts[name][1] += 1
-    return {"dirty_hands_called_dirty": counts["dirty_hand"], "clean_hands_called_dirty": counts["clean_hand"]}
+                found += any(iou(hand, box) >= 0.5 for box in certain)
+    return {"hands_found": [found, counts["dirty_hand"][1] + counts["clean_hand"][1]],
+            "dirty_hands_called_dirty": counts["dirty_hand"],
+            "clean_hands_called_dirty": counts["clean_hand"]}
 
 
 def score(images: list[tuple], confidence: float, dirty_ratio: float) -> dict:
@@ -125,10 +129,11 @@ def main() -> None:
     ap.add_argument("--model", required=True)
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--confidence", type=float, default=0.5)
+    ap.add_argument("--confidence", type=float, help="default: the setting in configs/app.yaml")
     ap.add_argument("--dirty-ratio", type=float, default=0.6)
     a = ap.parse_args()
     cfg = load_config()
+    a.confidence = a.confidence or float(cfg.inference["confidence"])
     session = requests.Session()
     if cfg.api_key:
         session.headers["Authorization"] = f"Bearer {cfg.api_key}"

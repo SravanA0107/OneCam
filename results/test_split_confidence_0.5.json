@@ -1,0 +1,421 @@
+{
+ "model": "models/onecam-v4",
+ "confidence": 0.5,
+ "dirty_ratio": 0.6,
+ "sources": {
+  "barcodes": {
+   "images": 90,
+   "classes": {
+    "barcode": {
+     "objects": 141,
+     "AP50": 1.0,
+     "found": 141,
+     "false_boxes": 0
+    }
+   },
+   "hand_decision": {
+    "hands_found": [
+     0,
+     0
+    ],
+    "dirty_hands_called_dirty": [
+     0,
+     0
+    ],
+    "clean_hands_called_dirty": [
+     0,
+     0
+    ]
+   },
+   "hand_decision_with_marks": {
+    "hands_found": [
+     0,
+     0
+    ],
+    "dirty_hands_called_dirty": [
+     0,
+     0
+    ],
+    "clean_hands_called_dirty": [
+     0,
+     0
+    ]
+   }
+  },
+  "barcodes_large": {
+   "images": 60,
+   "classes": {
+    "barcode": {
+     "objects": 108,
+     "AP50": 1.0,
+     "found": 108,
+     "false_boxes": 0
+    }
+   },
+   "hand_decision": {
+    "hands_found": [
+     0,
+     0
+    ],
+    "dirty_hands_called_dirty": [
+     0,
+     0
+    ],
+    "clean_hands_called_dirty": [
+     0,
+     0
+    ]
+   },
+   "hand_decision_with_marks": {
+    "hands_found": [
+     0,
+     0
+    ],
+    "dirty_hands_called_dirty": [
+     0,
+     0
+    ],
+    "clean_hands_called_dirty": [
+     0,
+     0
+    ]
+   }
+  },
+  "clean_real": {
+   "images": 178,
+   "classes": {
+    "person": {
+     "objects": 137,
+     "AP50": 0.916,
+     "found": 114,
+     "false_boxes": 20
+    },
+    "clean_hand": {
+     "objects": 286,
+     "AP50": 0.877,
+     "found": 220,
+     "false_boxes": 21
+    },
+    "dirty_hand": {
+     "objects": 0,
+     "AP50": null,
+     "found": 0,
+     "false_boxes": 14
+    },
+    "dirt_mark": {
+     "objects": 0,
+     "AP50": null,
+     "found": 0,
+     "false_boxes": 12
+    }
+   },
+   "hand_decision": {
+    "hands_found": [
+     231,
+     286
+    ],
+    "dirty_hands_called_dirty": [
+     0,
+     0
+    ],
+    "clean_hands_called_dirty": [
+     16,
+     286
+    ]
+   },
+   "hand_decision_with_marks": {
+    "hands_found": [
+     231,
+     286
+    ],
+    "dirty_hands_called_dirty": [
+     0,
+     0
+    ],
+    "clean_hands_called_dirty": [
+     17,
+     286
+    ]
+   }
+  },
+  "closeups": {
+   "images": 82,
+   "classes": {
+    "person": {
+     "objects": 89,
+     "AP50": 0.988,
+     "found": 81,
+     "false_boxes": 4
+    },
+    "clean_hand": {
+     "objects": 35,
+     "AP50": 0.931,
+     "found": 31,
+     "false_boxes": 2
+    },
+    "dirt_mark": {
+     "objects": 0,
+     "AP50": null,
+     "found": 0,
+     "false_boxes": 1
+    }
+   },
+   "hand_decision": {
+    "hands_found": [
+     31,
+     35
+    ],
+    "dirty_hands_called_dirty": [
+     0,
+     0
+    ],
+    "clean_hands_called_dirty": [
+     1,
+     35
+    ]
+   },
+   "hand_decision_with_marks": {
+    "hands_found": [
+     31,
+     35
+    ],
+    "dirty_hands_called_dirty": [
+     0,
+     0
+    ],
+    "clean_hands_called_dirty": [
+     1,
+     35
+    ]
+   }
+  },
+  "dirty_real": {
+   "images": 64,
+   "classes": {
+    "person": {
+     "objects": 30,
+     "AP50": 0.908,
+     "found": 28,
+     "false_boxes": 5
+    },
+    "clean_hand": {
+     "objects": 11,
+     "AP50": 0.2,
+     "found": 8,
+     "false_boxes": 37
+    },
+    "dirty_hand": {
+     "objects": 88,
+     "AP50": 0.737,
+     "found": 40,
+     "false_boxes": 3
+    },
+    "dirt_mark": {
+     "objects": 220,
+     "AP50": 0.283,
+     "found": 41,
+     "false_boxes": 30
+    }
+   },
+   "hand_decision": {
+    "hands_found": [
+     85,
+     99
+    ],
+    "dirty_hands_called_dirty": [
+     48,
+     88
+    ],
+    "clean_hands_called_dirty": [
+     2,
+     11
+    ]
+   },
+   "hand_decision_with_marks": {
+    "hands_found": [
+     85,
+     99
+    ],
+    "dirty_hands_called_dirty": [
+     50,
+     88
+    ],
+    "clean_hands_called_dirty": [
+     2,
+     11
+    ]
+   }
+  },
+  "hands_dirty": {
+   "images": 198,
+   "classes": {
+    "person": {
+     "objects": 279,
+     "AP50": 0.973,
+     "found": 257,
+     "false_boxes": 17
+    },
+    "clean_hand": {
+     "objects": 266,
+     "AP50": 0.969,
+     "found": 252,
+     "false_boxes": 42
+    },
+    "dirty_hand": {
+     "objects": 77,
+     "AP50": 0.954,
+     "found": 70,
+     "false_boxes": 2
+    },
+    "dirt_mark": {
+     "objects": 183,
+     "AP50": 0.539,
+     "found": 96,
+     "false_boxes": 44
+    }
+   },
+   "hand_decision": {
+    "hands_found": [
+     331,
+     343
+    ],
+    "dirty_hands_called_dirty": [
+     72,
+     77
+    ],
+    "clean_hands_called_dirty": [
+     3,
+     266
+    ]
+   },
+   "hand_decision_with_marks": {
+    "hands_found": [
+     331,
+     343
+    ],
+    "dirty_hands_called_dirty": [
+     72,
+     77
+    ],
+    "clean_hands_called_dirty": [
+     3,
+     266
+    ]
+   }
+  },
+  "not_hands": {
+   "images": 7,
+   "classes": {
+    "person": {
+     "objects": 1,
+     "AP50": 0.25,
+     "found": 1,
+     "false_boxes": 3
+    },
+    "clean_hand": {
+     "objects": 0,
+     "AP50": null,
+     "found": 0,
+     "false_boxes": 3
+    },
+    "dirty_hand": {
+     "objects": 0,
+     "AP50": null,
+     "found": 0,
+     "false_boxes": 2
+    },
+    "dirt_mark": {
+     "objects": 0,
+     "AP50": null,
+     "found": 0,
+     "false_boxes": 3
+    }
+   },
+   "hand_decision": {
+    "hands_found": [
+     0,
+     0
+    ],
+    "dirty_hands_called_dirty": [
+     0,
+     0
+    ],
+    "clean_hands_called_dirty": [
+     0,
+     0
+    ]
+   },
+   "hand_decision_with_marks": {
+    "hands_found": [
+     0,
+     0
+    ],
+    "dirty_hands_called_dirty": [
+     0,
+     0
+    ],
+    "clean_hands_called_dirty": [
+     0,
+     0
+    ]
+   }
+  },
+  "people": {
+   "images": 26,
+   "classes": {
+    "person": {
+     "objects": 65,
+     "AP50": 0.955,
+     "found": 62,
+     "false_boxes": 8
+    },
+    "clean_hand": {
+     "objects": 0,
+     "AP50": null,
+     "found": 0,
+     "false_boxes": 9
+    },
+    "dirty_hand": {
+     "objects": 0,
+     "AP50": null,
+     "found": 0,
+     "false_boxes": 1
+    },
+    "dirt_mark": {
+     "objects": 0,
+     "AP50": null,
+     "found": 0,
+     "false_boxes": 1
+    }
+   },
+   "hand_decision": {
+    "hands_found": [
+     0,
+     0
+    ],
+    "dirty_hands_called_dirty": [
+     0,
+     0
+    ],
+    "clean_hands_called_dirty": [
+     0,
+     0
+    ]
+   },
+   "hand_decision_with_marks": {
+    "hands_found": [
+     0,
+     0
+    ],
+    "dirty_hands_called_dirty": [
+     0,
+     0
+    ],
+    "clean_hands_called_dirty": [
+     0,
+     0
+    ]
+   }
+  }
+ }
+}

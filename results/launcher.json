@@ -1,55 +1,55 @@
 {
  "refresh_and_two_tabs": {
-  "live_s": 33.1,
+  "live_s": 34.7,
   "gone_s": {
-   "camera": 3.6,
-   "wsl_client": 4.5,
-   "wsl_server": 4.6,
-   "gpu": 4.7,
-   "app": 8.6
+   "wsl_server": 4.5,
+   "camera": 4.5,
+   "gpu": 4.6,
+   "wsl_client": 5.6,
+   "app": 8.7
   }
  },
  "browser_crash": {
-  "live_s": 25.9,
+  "live_s": 21.8,
   "gone_s": {
-   "camera": 6.2,
-   "wsl_client": 7.1,
-   "wsl_server": 7.2,
-   "app": 12.3,
-   "gpu": 14.7
+   "wsl_client": 6.7,
+   "wsl_server": 6.9,
+   "camera": 6.9,
+   "gpu": 7.0,
+   "app": 10.2
   }
  },
  "closed_while_starting": {
   "gone_s": {
    "gpu": 0.1,
-   "wsl_server": 4.3,
-   "camera": 4.3,
-   "wsl_client": 5.2,
-   "app": 8.5
+   "wsl_client": 4.6,
+   "wsl_server": 4.7,
+   "camera": 4.7,
+   "app": 9.2
   }
  },
  "app_killed_then_launched_again": {
-  "live_s": 21.4,
+  "live_s": 23.9,
   "gone_s": {
-   "camera": 2.1,
+   "camera": 2.0,
    "gpu": 2.1,
-   "app": 2.5,
-   "wsl_client": 3.0,
-   "wsl_server": 3.1
+   "app": 2.6,
+   "wsl_client": 3.1,
+   "wsl_server": 3.3
   },
   "gone_after_second_launch_s": {
    "camera": 0.0,
    "gpu": 0.1,
-   "wsl_client": 1.0,
-   "wsl_server": 1.1,
+   "wsl_client": 1.1,
+   "wsl_server": 1.2,
    "app": 8.3
   }
  },
  "launched_again_while_closing": {
   "app_gone_s": [
-   8.0,
-   8.7,
-   8.7
+   8.8,
+   8.3,
+   8.6
   ]
  },
  "unrelated_wsl_process_survived": true

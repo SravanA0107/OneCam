@@ -3,8 +3,8 @@
     python -m evaluation.box_stability        # needs the Inference server and $ONECAM_DATA_DIR
 
 Clips are rendered from still test images: slow drift and hand tremor, sensor noise, brightness flicker, blur, an
-abrupt exit, and a clean hand that turns dirty (the painted twin of the same photo). The motion is known, so jitter is
-measured with the true motion removed. Metrics use the boxes that are drawn, not the model output.
+abrupt exit, a clean hand that turns dirty (the painted twin of the same photo), and dirt marks on real hands.
+The motion is known, so jitter is measured with the true motion removed. Metrics use the drawn boxes, not the model output.
 """
 from __future__ import annotations
 
@@ -27,8 +27,8 @@ from evaluation.evaluate import iou
 FPS, W, H, PHOTO = 8, 1280, 720, 640  # the app analyses 8 to 9 frames per second
 FULL_ZONE = [[1, 1], [W - 1, 1], [W - 1, H - 1], [1, H - 1]]
 HANDS = ("clean_hand", "dirty_hand")
-GROUPS = {"person": ("person",), "hand": HANDS}
-LABELS = {"person": (0,), "hand": (2, 3)}  # YOLO class ids
+GROUPS = {"person": ("person",), "hand": HANDS, "dirt": ("dirt_mark",)}
+LABELS = {"person": (0,), "hand": (2, 3), "dirt": (4,)}  # YOLO class ids
 
 
 # -- clips -------------------------------------------------------------------------------------------------
@@ -82,6 +82,9 @@ def build_clips(data: Path, n: int) -> list[dict]:
               for i, (a, b) in enumerate(pick(pairs, n))]
     clips += [{"name": f"fast{i}", "group": "hand", "seed": i + 31, "fast": True, "frames": [None] + [p] * 8}
               for i, p in enumerate(pick(clean, n))]
+    marks = [p for p in sorted((data / "dataset/test/images").glob("dirty_real__*")) if has_label(p, LABELS["dirt"])]
+    clips += [{"name": f"dirt{i}", "group": "dirt", "seed": i + 41, "frames": [None] + [p] * 14 + [None] * 6}
+              for i, p in enumerate(pick(marks, 3 * n))]  # more clips: many small marks are never found
     return clips
 
 
@@ -201,12 +204,12 @@ def clip_metrics(clip: dict, res: list[dict], raw_first: int | None = None) -> d
 
 def summarise(clips: list[dict], runs: dict[str, dict]) -> dict:
     out = {}
-    for group, key in (("person", "person"), ("hand", "hand"), ("switch", "switch"), ("fast", "fast")):
+    for group, key in (("person", "person"), ("hand", "hand"), ("switch", "switch"), ("fast", "fast"), ("dirt", "dirt")):
         ms = [runs[c["name"]]["metrics"] for c in clips if c["name"].startswith(key)]
         mean = lambda k: round(statistics.fmean(v), 2) if (v := [m[k] for m in ms if m.get(k) is not None]) else None  # noqa: E731,B023
         s = {"clips": len(ms), "events_per_clip": mean("events"), "flips_per_clip": mean("flips"),
              "coverage": mean("coverage")}
-        if group in ("person", "hand"):
+        if group in ("person", "hand", "dirt"):
             s["ghost_s_max"] = max(m["ghost_frames"] for m in ms) / FPS
         if group == "person":
             d = [m["alert_delay_frames"] for m in ms if m.get("alert_delay_frames") is not None]
@@ -226,10 +229,11 @@ def summarise(clips: list[dict], runs: dict[str, dict]) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--clips", type=int, default=3, help="clips per kind (person, hand, switch, fast)")
-    ap.add_argument("--confidence", type=float, default=0.5)
+    ap.add_argument("--confidence", type=float, help="default: the setting in configs/app.yaml")
     ap.add_argument("--out", type=Path, default=REPO_ROOT / "results/box_stability.json")
     a = ap.parse_args()
     cfg = load_config()
+    a.confidence = a.confidence or float(cfg.inference["confidence"])
     spec = with_drawn_output(json.loads(cfg.workflow_path.read_text(encoding="utf-8")))
     clips = build_clips(Path(os.environ.get("ONECAM_DATA_DIR") or "data"), a.clips)
     posts = {"stateless": poster("/workflows/run"), "stateful": poster("/workflows/run_stateful")}
