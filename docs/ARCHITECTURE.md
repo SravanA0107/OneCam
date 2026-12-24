@@ -30,6 +30,8 @@ flowchart LR
 
 Every request carries `workflows/onecam_unified.json`, so the file in this repository is what runs. With workspace access,
 `python deploy/sync_workflow.py` saves it on Roboflow for viewing and editing, and `--check` compares the two.
+A run on Roboflow uses the same steps but differs in two points that live in `deploy/edge/`: single requests keep no tracks between
+frames, and the decoder also reads symbologies other than Code 128.
 
 The model is loaded from `models/onecam-v4`. The start script links `models/` into the server's working directory and allows local
 packages, so the model id `models/onecam-v4` needs no API key. This is safe only because the server listens on 127.0.0.1.

@@ -41,7 +41,7 @@ narrowest bar must be 2 pixels wide, which a 92 mm label from the sheet reaches 
 
    ```powershell
    git lfs install
-   git clone <repository url> OneCam
+   git clone https://github.com/SravanA0107/OneCam.git
    cd OneCam
    (Get-FileHash models\onecam-v4\weights.pth).Hash
    ```

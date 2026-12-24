@@ -66,7 +66,7 @@ account or API key**: the trained model is in `models/onecam-v4`.
 
 ```powershell
 git lfs install
-git clone <repository url> OneCam
+git clone https://github.com/SravanA0107/OneCam.git
 cd OneCam
 py -3.11 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
