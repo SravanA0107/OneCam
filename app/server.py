@@ -287,7 +287,10 @@ def create_app(cfg: Config, onecam: OneCam | None = None, on_unused=None) -> Fas
         if (request.url.hostname not in (*LOCAL, cfg.host) or foreign
                 or (origin and origin != f"{request.url.scheme}://{request.headers.get('host')}")):
             return JSONResponse({"detail": "forbidden"}, 403)
-        return await call_next(request)
+        response = await call_next(request)
+        if request.url.path.startswith("/static/"):  # after an update, a cached old script could hide an alert
+            response.headers["Cache-Control"] = "no-cache"
+        return response
 
     def page_id(cmd: dict) -> str:
         page = cmd.get("page")

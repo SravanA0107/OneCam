@@ -397,6 +397,7 @@ def test_state_schema_and_control(tmp_path):
         assert c.post("/api/control", json={"action": "stop"}).json()["live"] is False
         assert c.post("/api/control", json={"action": "bogus"}).status_code == 400
         assert c.get("/").status_code == 200 and "OneCam" in c.get("/").text
+        assert all(c.get(p).headers["cache-control"] == "no-cache" for p in ("/", "/static/app.js", "/static/heartbeat.js"))
 
 
 def test_no_camera_signal_placeholder(tmp_path):
