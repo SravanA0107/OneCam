@@ -9,7 +9,7 @@ package versions and the settings.
 | File | Content | Notes |
 |---|---|---|
 | `configs/app.yaml` | camera, start confidence, model, timeouts | read at start |
-| `configs/zones.yaml` | safety zone | written by **Save zone**. Tracked by Git, so it shows as changed on every workstation |
+| `configs/zones.yaml` | safety zone; `zones: []` means none | written by **Save zone** and **Remove zone**. Without this file, the built-in default zone is used. Tracked by Git, so it shows as changed on every workstation |
 | `workflows/onecam_unified.json` | the Workflow and all thresholds | read at start, sent with every request |
 | `models/<name>/` | model packages | `weights.pth` in Git LFS |
 | `requirements*.txt`, `deploy/edge/requirements.txt` | exact package versions | |

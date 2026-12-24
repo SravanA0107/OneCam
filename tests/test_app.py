@@ -143,6 +143,84 @@ def test_zone_validation_clamps_and_rejects(tmp_path):
         oc.set_zone([[0, 0], [1, 1]], persist=False)
 
 
+def test_a_zone_on_one_line_is_refused(tmp_path):
+    oc = make_onecam(tmp_path, FakeClient())
+    before = oc.zone_points()
+    for points in ([[10, 10], [200, 200], [400, 400]], [[5, 5]] * 3, [[100, 800], [300, 900], [500, 1000]]):
+        with pytest.raises(ValueError):
+            oc.set_zone(points, persist=True)
+    assert oc.zone_points() == before and not (tmp_path / "zones.yaml").exists()
+
+
+def test_zone_can_be_removed_and_drawn_again_across_restarts(tmp_path):
+    triangle, other = [[10, 10], [500, 10], [500, 500]], [[0, 0], [90, 0], [90, 90]]
+    oc = make_onecam(tmp_path, FakeClient())
+    oc.set_zone(triangle, persist=True)
+    oc.remove_zone()
+    oc.remove_zone()  # a second page may do the same
+    assert oc.zone_points() == [] and oc.state()["zone"] is None
+    oc = make_onecam(tmp_path, FakeClient())  # restart: the default zone must not come back
+    assert oc.zone_points() == [] and oc.state()["zone"] is None
+    oc.set_zone(triangle, persist=True)
+    oc.set_zone(other, persist=True)
+    oc = make_onecam(tmp_path, FakeClient())
+    assert oc.state()["zone"] == {"name": "Vehicle danger zone", "points": other}
+
+
+def test_removing_leaves_no_other_zone_of_the_file_active(tmp_path):
+    corners = [[1, 2], [300, 2], [300, 400]]
+    save_zones(tmp_path / "zones.yaml", {"frame_size": [1280, 720], "zones": [
+        {"name": n, "label": n, "points": corners} for n in ("dock", "safety_zone")]})
+    oc = make_onecam(tmp_path, FakeClient())
+    oc.remove_zone()
+    assert oc.zone_points() == [] and load_zones(tmp_path / "zones.yaml")["zones"] == []
+
+
+def test_a_zone_change_that_cannot_be_saved_changes_nothing(tmp_path, monkeypatch):
+    oc = make_onecam(tmp_path, FakeClient())
+    before = oc.zone_points()
+
+    def full(*_):
+        raise OSError("disk full")
+    monkeypatch.setattr("app.server.save_zones", full)
+    with LiveServer(create_app(oc.cfg, onecam=oc)) as c:
+        r = c.post("/api/control", json={"action": "remove_zone"})
+        assert r.status_code == 500 and "disk full" in r.json()["detail"]
+        assert c.post("/api/control", json={"action": "zone", "points": [[0, 0], [9, 0], [9, 9]]}).status_code == 500
+    assert oc.zone_points() == before
+
+
+def test_removing_the_zone_ends_the_alert_at_once(tmp_path):
+    """Neither the alert hold nor a frame that is already at the server may bring the old zone back."""
+    client = FakeClient()
+    oc = make_onecam(tmp_path, client)
+    oc.camera.status = CONNECTED
+    oc.worker.start_inference()
+    oc.frames.put(IMG)
+    assert oc.worker.step(wait=0.01) and oc.state()["zone_status"] == "ALERT"
+
+    run, sent = client.run, []
+
+    def removed_meanwhile(frame, zone, confidence, fps):
+        sent.append(zone)
+        if len(sent) == 1:
+            oc.remove_zone()
+        return run(frame, zone, confidence, fps)
+    client.run = removed_meanwhile
+    oc.frames.put(IMG)
+    oc.worker.step(wait=0.01)
+    s = oc.state()
+    assert s["zone"] is None and s["live"] is False and s["zone_status"] == "UNKNOWN"
+    assert oc.display_frame()[0].startswith("r")  # not the picture with the old zone
+
+    client.outputs = {**FULL_OUTPUT, "zone_status": "NO_ZONE", "people_in_zone": {"predictions": []}}
+    oc.frames.put(IMG)
+    oc.worker.step(wait=0.01)
+    s = oc.state()
+    assert sent[1] == [] and s["live"] is True and s["zone_status"] == "NO_ZONE"
+    assert s["people"] == 1 and s["people_in_zone"] == 0  # everything else goes on
+
+
 # ---- parsing ----------------------------------------------------------------------
 def test_full_output_parsing():
     r = parse_outputs([FULL_OUTPUT], 1, 0.0)
@@ -309,6 +387,7 @@ def test_state_schema_and_control(tmp_path):
         assert r.json()["zone"]["points"] == [[10, 10], [500, 10], [500, 500]]
         assert (tmp_path / "zones.yaml").exists()
         assert c.post("/api/control", json={"action": "zone", "points": [[1, 1]]}).status_code == 400
+        assert c.post("/api/control", json={"action": "remove_zone"}).json()["zone"] is None
         assert c.post("/api/control", json={"action": "stop"}).json()["live"] is False
         assert c.post("/api/control", json={"action": "bogus"}).status_code == 400
         assert c.get("/").status_code == 200 and "OneCam" in c.get("/").text

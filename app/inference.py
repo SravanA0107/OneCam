@@ -131,6 +131,7 @@ class InferenceWorker:
         self._halt = threading.Event()  # set while stopped; interrupts the retry back-off
         self._sleep = sleep or self._halt.wait
         self._run_id = 0
+        self._discarded = 0
         self._thread: threading.Thread | None = None
 
     # -- control -------------------------------------------------------------------
@@ -149,6 +150,12 @@ class InferenceWorker:
             self.running = False
             self._halt.set()
             self.status, self.error = STOPPED, None
+            self._set_result(None)
+
+    def discard_results(self) -> None:
+        """Forget the current result, the alert hold and the frame in flight. Call after changing the zone."""
+        with self._lock:
+            self._discarded += 1
             self._set_result(None)
 
     def _set_result(self, r: Result | None) -> None:
@@ -173,7 +180,7 @@ class InferenceWorker:
             return False
         if self.last_seq and frame.seq > self.last_seq + 1:
             self.frames_skipped += frame.seq - self.last_seq - 1
-        self.last_seq, run_id = frame.seq, self._run_id
+        self.last_seq, run_id, discarded = frame.seq, self._run_id, self._discarded  # before the zone is read
         try:
             outputs = self.client.run(frame, self.get_zone(), self.confidence, self.get_fps())
             now = self._clock()
@@ -195,7 +202,8 @@ class InferenceWorker:
         with self._lock:
             if not self.running or run_id != self._run_id:  # stopped while the request was in flight
                 return False
-            self._set_result(result)
+            if discarded == self._discarded:  # else the zone changed while the request was in flight
+                self._set_result(result)
             self._latencies.append(now - frame.ts)
             self._done_ts.append(now)
             self.frames_processed += 1

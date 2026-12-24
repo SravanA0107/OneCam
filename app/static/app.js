@@ -1,6 +1,6 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
-let state = null, startError = false, editing = false, draft = [], confDragging = false;
+let state = null, startError = false, editing = false, draft = [], confDragging = false, changes = 0;
 let frameW = 1280, frameH = 720;
 
 // ---- this page keeps the session alive; without its heartbeat the app turns the camera off ----
@@ -17,7 +17,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload();
 async function post(body) {
   const r = await fetch("/api/control", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
-  state = await r.json(); render();
+  state = await r.json(); changes++; render();
 }
 
 function dot(el, cls) { el.className = "dot " + cls; }
@@ -36,7 +36,9 @@ function render() {
   showFeed(active);
   $("off").classList.toggle("hidden", active);
   $("stopBtn").classList.toggle("hidden", !active);
-  $("editBtn").disabled = !active;
+  $("editBtn").disabled = $("removeBtn").disabled = !active;
+  $("editBtn").textContent = s.zone ? "Edit zone" : "Draw zone";
+  $("removeBtn").classList.toggle("hidden", !s.zone || editing);
   if (!active && !startError) $("offText").textContent = !s.session.camera_released ? "Waiting for the camera driver to close\u2026"
     : s.session.stop_reason === "page closed" ? "It was turned off because no OneCam page was open." : "";
   [frameW, frameH] = s.camera.resolution;
@@ -57,13 +59,14 @@ function render() {
   else if (inf.status === "STARTING") notice = inf.error ? "INFERENCE SERVER FAILED \u2014 RETRYING" : "STARTING INFERENCE \u2014 UP TO A MINUTE";
   else if (inf.status === "OFFLINE") notice = "INFERENCE OFFLINE \u2014 RAW FEED";
   else if (!s.live) notice = "WAITING FOR INFERENCE";
+  else if (!s.zone) notice = "NO SAFETY ZONE \u2014 NO ALERTS";
   $("notice").textContent = notice;
   $("notice").classList.toggle("hidden", !notice || editing);
 
-  const alert = s.live && s.zone_status === "ALERT";
+  const alert = s.live && s.zone && s.zone_status === "ALERT";
   $("alert").classList.toggle("hidden", !alert || editing);
   $("alertSub").textContent = !alert ? "" : s.people_in_zone ? `${s.people_in_zone} ${s.people_in_zone === 1 ? "person" : "people"} in ${s.zone.name}` : s.zone.name;
-  $("peopleText").textContent = s.live ? `People ${s.people}  \u00b7  In zone ${s.people_in_zone}` : "";
+  $("peopleText").textContent = s.live ? `People ${s.people}  \u00b7  ${s.zone ? "In zone " + s.people_in_zone : "No zone"}` : "";
 
   const chip = $("handChip");
   if (s.live && s.hand_status !== "NONE") {
@@ -87,7 +90,11 @@ function render() {
 }
 
 async function poll() {
-  try { const r = await fetch("/api/state", { cache: "no-store" }); state = await r.json(); render(); }
+  const before = changes;
+  try {
+    const s = await (await fetch("/api/state", { cache: "no-store" })).json();
+    if (before === changes) { state = s; render(); } // else it may be older than what the operator just changed
+  }
   catch (e) { // never leave the last alert or values on screen
     if (state) { state.live = false; state.session.active = false; render(); }
     $("off").classList.add("hidden");
@@ -114,7 +121,7 @@ function drawEditor() {
   ctx.clearRect(0, 0, cv.width, cv.height);
   if (!editing) return;
   const r = contentRect(), P = draft.map(([x, y]) => [r.x + x * r.sc, r.y + y * r.sc]);
-  if (state) { // current saved zone, dashed, for reference
+  if (state && state.zone) { // current saved zone, dashed, for reference
     ctx.setLineDash([6, 6]); ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = 1.5; ctx.beginPath();
     state.zone.points.forEach(([x, y], i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, r.x + x * r.sc, r.y + y * r.sc));
     ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
@@ -146,7 +153,12 @@ $("editBtn").onclick = () => setEditing(true);
 $("cancelBtn").onclick = () => setEditing(false);
 $("saveBtn").onclick = async () => {
   if (draft.length < 3) { $("editHint").textContent = "A zone needs at least 3 points"; return; }
-  await post({ action: "zone", points: draft, save: true }); setEditing(false);
+  try { await post({ action: "zone", points: draft, save: true }); setEditing(false); }
+  catch (e) { $("editHint").textContent = e.message; }
+};
+$("removeBtn").onclick = async () => {
+  if (!confirm("Remove the safety zone? There will be no safety alerts until a zone is drawn again.")) return;
+  try { await post({ action: "remove_zone" }); } catch (e) { alert("The zone was not removed: " + e.message); }
 };
 document.addEventListener("keydown", (e) => { if (editing && e.key === "Escape") setEditing(false); });
 

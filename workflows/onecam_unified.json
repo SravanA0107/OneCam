@@ -882,7 +882,8 @@
    "name": "zone_status",
    "data": {
     "n": "$steps.zone_check.timed_detections",
-    "now": "$steps.people_now_in_zone.predictions"
+    "now": "$steps.people_now_in_zone.predictions",
+    "zone": "$inputs.zone"
    },
    "data_operations": {
     "n": [
@@ -894,11 +895,42 @@
      {
       "type": "SequenceLength"
      }
+    ],
+    "zone": [
+     {
+      "type": "SequenceLength"
+     }
     ]
    },
    "switch": {
     "type": "CasesDefinition",
     "cases": [
+     {
+      "type": "CaseDefinition",
+      "condition": {
+       "type": "StatementGroup",
+       "statements": [
+        {
+         "type": "BinaryStatement",
+         "left_operand": {
+          "type": "DynamicOperand",
+          "operand_name": "zone"
+         },
+         "comparator": {
+          "type": "(Number) =="
+         },
+         "right_operand": {
+          "type": "StaticOperand",
+          "value": 0
+         }
+        }
+       ]
+      },
+      "result": {
+       "type": "StaticCaseResult",
+       "value": "NO_ZONE"
+      }
+     },
      {
       "type": "CaseDefinition",
       "condition": {

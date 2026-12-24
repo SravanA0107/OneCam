@@ -25,7 +25,7 @@ from app.config import Config
 from app.edge import LOCAL, make_server
 from app.frames import LatestFrame
 from app.inference import ONLINE, STARTING, InferenceWorker, WorkflowClient, model_ids
-from app.zones import load_zones, safety_zone, save_zones, validate_points
+from app.zones import DEFAULT_ZONE, load_zones, safety_zone, save_zones, validate_points
 
 log = logging.getLogger("onecam")
 STATIC = Path(__file__).parent / "static"
@@ -79,16 +79,31 @@ class OneCam:
 
     # -- zone ----------------------------------------------------------------------
     def zone_points(self) -> list[list[int]]:
+        """The polygon; empty when there is no zone."""
+        return (self.zone() or {"points": []})["points"]
+
+    def zone(self) -> dict | None:
         with self._zone_lock:
-            return [list(p) for p in safety_zone(self.zones)["points"]]
+            z = safety_zone(self.zones)
+            return z and {"name": z.get("label", z["name"]), "points": [list(p) for p in z["points"]]}
 
     def set_zone(self, points, persist: bool) -> list[list[int]]:
         pts = validate_points(points, self.width, self.height)
         with self._zone_lock:
-            safety_zone(self.zones)["points"] = pts
-            if persist:
-                save_zones(self.cfg.zones_file, self.zones)
+            self._store_zones([{**(safety_zone(self.zones) or DEFAULT_ZONE), "points": pts}], persist)
         return pts
+
+    def remove_zone(self, persist: bool = True) -> None:
+        """No zone at all, so no alerts, until one is drawn again."""
+        with self._zone_lock:
+            self._store_zones([], persist)
+
+    def _store_zones(self, zones: list[dict], persist: bool) -> None:
+        data = {**self.zones, "zones": zones}
+        if persist:
+            save_zones(self.cfg.zones_file, data)  # first: if this fails, nothing has changed
+        self.zones = data
+        self.worker.discard_results()  # they were judged against the old zone
 
     # -- pages -------------------------------------------------------------------------
     def expect_page(self) -> None:
@@ -179,6 +194,7 @@ class OneCam:
 
     # -- outputs ----------------------------------------------------------------------
     def state(self) -> dict:
+        zone = self.zone()  # before the result: a result judged against an older zone is gone by then
         res = self.worker.live_result()
         cam_status = self.camera.status
         if cam_status != CONNECTED:
@@ -206,7 +222,7 @@ class OneCam:
                 "models": model_ids(self.client.spec, getattr(self.client, "extra_inputs", None)),
             },
             "live": res is not None,
-            "zone": {"name": safety_zone(self.zones).get("label", "safety_zone"), "points": self.zone_points()},
+            "zone": zone,  # None: no zone
             "result_age_ms": None if res is None else round((time.monotonic() - res.captured_ts) * 1000, 1),
         }
         summary = res.summary() if res else {
@@ -324,6 +340,13 @@ def create_app(cfg: Config, onecam: OneCam | None = None, on_unused=None) -> Fas
                 oc.set_zone(cmd.get("points", []), persist=bool(cmd.get("save", True)))
             except (ValueError, TypeError) as e:
                 raise HTTPException(400, str(e)) from e
+            except OSError as e:
+                raise HTTPException(500, f"the zone could not be saved: {e}") from e
+        elif action == "remove_zone":
+            try:
+                oc.remove_zone()
+            except OSError as e:
+                raise HTTPException(500, f"the change could not be saved: {e}") from e
         else:
             raise HTTPException(400, f"unknown action {action!r}")
         return oc.state()

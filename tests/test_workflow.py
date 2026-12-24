@@ -111,6 +111,26 @@ def test_sink_cooldown_over_http(live, path, stateful):
     assert got == ([False, True, True] if stateful else [False] * 3)
 
 
+def test_zone_drawn_removed_and_drawn_again(live):
+    """One video session. Without a zone: no CLEAR, no alert, nothing drawn, no event; people are still found."""
+    video, seen = uuid.uuid4().hex, []
+    drawn = {"type": "JsonField", "name": "zone_view", "selector": "$steps.viz_zone.image"}
+    spec = {**SPEC, "outputs": [*SPEC["outputs"], drawn]}
+    everything, corner = [[0, 0], [1279, 0], [1279, 719], [0, 719]], [[0, 0], [30, 0], [30, 30]]
+    crossed = [[0, 0], [1279, 719], [1279, 0], [0, 719]]  # drawn in the wrong order; people stand in its parts
+    value = two_people(0)
+    sent = cv2.imdecode(np.frombuffer(base64.b64decode(value), np.uint8), cv2.IMREAD_COLOR).astype(int)
+    for zone in (everything, [], corner, [], everything, crossed):
+        for t in range(3):
+            o = post(live, "/workflows/run_stateful", spec, video, len(seen) * 3 + t, value, zone=zone, confidence=0.5)
+        view = cv2.imdecode(np.frombuffer(base64.b64decode(o["zone_view"]["value"]), np.uint8), cv2.IMREAD_COLOR)
+        seen.append((o["zone_status"], len(o["people"]["predictions"]), len(o["people_in_zone"]["predictions"]),
+                     bool(np.abs(view.astype(int) - sent).mean() > 3)))
+    assert [s[0] for s in seen] == ["ALERT", "NO_ZONE", "CLEAR", "NO_ZONE", "ALERT", "ALERT"]
+    assert all(s[1] == 2 for s in seen) and [s[2] for s in seen[:5]] == [2, 0, 0, 0, 2]
+    assert [s[3] for s in (seen[0], seen[1], seen[3], seen[4])] == [True, False, False, True]
+
+
 def test_barcode_boxes_and_reads_stay_aligned(live):
     """Two different printed barcodes in one view: each read must decode to the code its own box covers."""
     codes = ["ONECAM-A1", "ONECAM-B2"]

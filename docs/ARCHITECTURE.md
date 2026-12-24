@@ -66,6 +66,15 @@ photos, and printed barcodes scored mostly below 0.5 in the live session, althou
 | dirt mark elsewhere | slider | 0.5 x slider | it can turn a hand dirty |
 | barcode | 0.05, not tied to the slider | | the decoder checks it |
 
+### Without a zone
+
+The operator can remove the zone. `configs/zones.yaml` then holds `zones: []`, and the app sends an empty polygon, which the zone
+blocks accept: nobody is inside and nothing is drawn. The Workflow answers NO_ZONE instead of CLEAR, because CLEAR would claim that a
+zone is being watched. The safety event needs ALERT, so it cannot fire. People, barcodes and hands are processed as before.
+
+After every change of the zone, the app drops the current result, the one second alert hold and the frame that is still being
+processed, so the old zone cannot cause or show an alert any more. The server starts new tracks, because the inputs changed.
+
 ### Steps
 
 | Steps | Purpose |
@@ -76,7 +85,7 @@ photos, and printed barcodes scored mostly below 0.5 in the live session, althou
 | `dirty_hands`, `clean_hands`, `clean_only`, `hands_certain` to `hands_judged` | a dirty box replaces an overlapping clean box, so a hand has one verdict. The dirty score may be as low as 0.6x, but the hand itself, clean or dirty, must reach the operator's confidence |
 | `tracker`, `people_stable` | ByteTrack and stabilisation for people |
 | `hand_tracker`, `hand_class_lock`, `hands_locked`, `hands_stable` | the same for hands, with a class lock against clean/dirty flicker. Only a box at the operator's confidence starts a hand; weaker ones keep it alive, and a hand lost for 5 frames has to start again |
-| `people_now_in_zone`, `zone_check`, `zone_status`, `zone_color` | ALERT while a person's feet are in the polygon |
+| `people_now_in_zone`, `zone_check`, `zone_status`, `zone_color` | ALERT while a person's feet are in the polygon, otherwise CLEAR; NO_ZONE if the polygon is empty |
 | `dirt_on_dirty_hands`, `dirt_sure`, `dirt_found` | weaker marks count only on a hand already judged dirty; elsewhere a mark needs the full confidence. Only `dirt_sure` can turn a hand dirty |
 | `dirt_tracker`, `dirt` | ByteTrack and stabilisation for dirt marks |
 | `barcode_padding`, `barcode_crops`, `decoder` | pad, crop and decode each barcode |

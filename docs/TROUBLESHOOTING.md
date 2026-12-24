@@ -74,6 +74,9 @@ newer `inference` version and the notice about missing authentication are normal
 | Symptom | Probable cause | Fix |
 |---|---|---|
 | No alert although a person is in the zone | the feet are outside the polygon, the camera was moved, or the person is not detected | is there a blue box? If yes, redraw the zone. If no, lower the confidence one step or improve the light |
+| NO SAFETY ZONE — NO ALERTS | the zone was removed. It stays removed after a restart | press **Draw zone**. The shipped zone comes back with `git restore configs/zones.yaml` and a restart, if it was not committed otherwise |
+| "The zone points are on one line", or "at least 3 points" | such a zone could never contain anybody | add a corner that is not on the line, then save |
+| The zone cannot be saved or removed | `configs/zones.yaml` is read-only or the disk is full. The previous zone is still active | the message names the cause |
 | Alert without a person | an object is taken for a person | raise the confidence, or move the object |
 | A background object is shown as a hand | the model scores it above the slider | raise the confidence one step, or cover the object |
 | Hands are missed | the score is below the slider: dim light, blur, gloves, very close or partly hidden hands | more light, or lower the confidence one step |

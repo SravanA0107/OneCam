@@ -15,7 +15,7 @@ OneCam runs all three checks on every analysed frame of one camera.
 
 | Inspection | Output | Status |
 |---|---|---|
-| People and safety zone | ALERT while a tracked person stands in an editable zone | working, checked live |
+| People and safety zone | ALERT while a tracked person stands in a zone that the operator draws, changes or removes | working, checked live |
 | Barcodes (Code 128) | the decoded value, or UNREADABLE | working, checked live with printed labels |
 | Hand cleanliness | CLEAN or DIRTY per hand, with the visible dirt boxed | working on clearly dirty hands, checked live; experimental, because less obvious dirt is often missed |
 

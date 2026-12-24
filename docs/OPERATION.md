@@ -19,6 +19,7 @@ All checks run at the same time; there is nothing to switch.
 | Display | Meaning | What to do |
 |---|---|---|
 | Red **SAFETY ALERT** | a person stands in the zone. It clears one second after the zone is empty | follow the site rule for the zone |
+| Amber **NO SAFETY ZONE — NO ALERTS** | no zone is set, so nobody can cause an alert. People, barcodes and hands are still checked | draw a zone, unless the site does not want one |
 | **HAND CLEAN** / **HAND DIRTY** | visible dirt on the hands in view. One dirty hand is enough for DIRTY. It says nothing about germs | treat it as a hint and look yourself: small stains are often missed |
 | **Decoded** list | values of the Code 128 labels in view | compare with the label if a wrong value would matter |
 | **UNREADABLE** | a barcode is there but cannot be read | move it closer, hold it flat and still, avoid reflections |
@@ -44,9 +45,13 @@ It starts at 0.70 and returns to that value at the next start. After a change, t
 
 ## Safety zone
 
-1. Press **Edit zone**. The current zone is shown dashed.
+1. Press **Edit zone**, or **Draw zone** if there is none. The current zone is shown dashed.
 2. Click the corners on the floor, at least three. Right-click removes the last corner, Esc cancels.
-3. Press **Save zone**. It stays saved after a restart.
+3. Press **Save zone**. It replaces the old zone and stays saved after a restart.
+
+**Remove zone** deletes the zone after a question. From then on there are no safety alerts, also after a restart, until a zone is
+drawn again; the page says so the whole time. The camera must be on to draw or remove a zone. While you draw, the alert banner is
+hidden, so do not rely on it then.
 
 A person counts as inside when the bottom centre of their box, normally the feet, is in the zone. If the feet are hidden or below the
 picture, the bottom of the visible body counts, so draw the zone down to the edge of the picture there. Draw it again whenever the
@@ -54,7 +59,7 @@ camera was moved, and test it: step in, the alert must appear; step out, it must
 
 ## At the start of a shift
 
-1. Both dots are green, and the picture shows the usual view.
+1. Both dots are green, the picture shows the usual view, and the zone is drawn in it.
 2. Step into the zone and out again.
 3. Hold up a known label and compare the value.
 

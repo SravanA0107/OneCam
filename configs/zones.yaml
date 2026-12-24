@@ -1,5 +1,5 @@
 # Safety zone polygon in pixel coordinates of the 1280x720 camera frame.
-# Edit from the UI ("Edit zone") or by hand.
+# Edit on the page ("Edit zone", "Remove zone") or by hand. "zones: []" means no zone and no alerts.
 frame_size: [1280, 720]
 zones:
 - name: safety_zone

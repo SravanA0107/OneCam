@@ -14,16 +14,19 @@ The customer and the engineer agree on them before the test.
 |---|---|---|---|
 | 1 | Zone alert | 20 entries from all sides, by at least 3 people, with their usual clothing; stand 2 s each | 20 alerts, none before the feet reach the zone |
 | 2 | Zone clear | leave the zone after each entry; then 10 min of normal work beside it | clears within 2 s; no false alert |
-| 3 | Barcodes | 20 different production labels, 3 s each at the working distance | at least 19 correct, **0 wrong** |
-| 4 | Barcode refusal | 5 damaged, covered or too distant labels | no value, or UNREADABLE |
-| 5 | Hands | 20 clean and 20 clearly dirty hands of different people, 3 s each | record both rates. Used as a hint only, see the limitations |
-| 6 | Background | 10 min without hands or labels in view | record the false boxes; adjust the slider if there are any |
-| 7 | Camera loss | unplug the camera for 10 s | CAMERA DISCONNECTED or RECONNECTING within 5 s, then no boxes, recovers by itself |
-| 8 | Server loss | run `wsl -e pkill -f onecam-inference/bin/uvicorn` | INFERENCE OFFLINE within 2 s, then no boxes, live again within a minute |
-| 9 | Shutdown | close the tab | camera light off and ports 8600 and 9001 free after 15 s |
+| 3 | No zone | press Remove zone while a person stands in the zone; restart OneCam; draw the zone again | the alert ends at once, NO SAFETY ZONE is shown before and after the restart, the alert returns with the new zone |
+| 4 | Barcodes | 20 different production labels, 3 s each at the working distance | at least 19 correct, **0 wrong** |
+| 5 | Barcode refusal | 5 damaged, covered or too distant labels | no value, or UNREADABLE |
+| 6 | Hands | 20 clean and 20 clearly dirty hands of different people, 3 s each | record both rates. Used as a hint only, see the limitations |
+| 7 | Background | 10 min without hands or labels in view | record the false boxes; adjust the slider if there are any |
+| 8 | Camera loss | unplug the camera for 10 s | CAMERA DISCONNECTED or RECONNECTING within 5 s, then no boxes, recovers by itself |
+| 9 | Server loss | run `wsl -e pkill -f onecam-inference/bin/uvicorn` | INFERENCE OFFLINE within 2 s, then no boxes, live again within a minute |
+| 10 | Shutdown | close the tab | camera light off and ports 8600 and 9001 free after 15 s |
 
-**State of this delivery.** The functions behind tests 1 to 6 were checked by the author, without counting. Tests 7 to 9 are covered by
-automated tests and measured runs, listed below. The counted test on a customer site has not been done.
+**State of this delivery.** The functions behind tests 1, 2 and 4 to 7 were checked by the author, without counting. Test 3 was
+added afterwards. It is covered by automated tests and was done on the page with the real server, with a photo of two people in place
+of the camera. Tests 8 to 10 are covered by automated tests and measured runs, listed below. The counted test on a customer site has
+not been done.
 
 ## Live test with the camera
 

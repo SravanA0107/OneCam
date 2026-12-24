@@ -83,7 +83,7 @@ Settings are in `configs/app.yaml`. They are read when the app starts.
 
 Leave `server.host` at 127.0.0.1. The page has no login.
 
-The zone is in `configs/zones.yaml` and is normally drawn on the page. An `.env` file is not needed for operation.
+The zone is in `configs/zones.yaml` and is normally drawn or removed on the page. An `.env` file is not needed for operation.
 
 ## Startup verification
 
