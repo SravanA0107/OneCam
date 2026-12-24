@@ -15,12 +15,14 @@ import requests
 from barcode.writer import ImageWriter
 
 from app.config import load_config
+from app.results import parse_outputs
 
 SPEC = json.loads((Path(__file__).resolve().parents[1] / "workflows/onecam_unified.json").read_text(encoding="utf-8"))
 
 
 def test_spec_keeps_app_outputs_and_does_not_pin_the_model():
     assert {o["name"] for o in SPEC["outputs"]} == {"annotated", "people", "people_in_zone", "zone_status",
+                                                    "cut_off_people_in_zone",
                                                     "barcode_boxes", "barcode_reads", "frame_reads", "hands", "dirt_marks",
                                                     "dirt_sure",
                                                     "event_status"}
@@ -112,7 +114,7 @@ def test_sink_cooldown_over_http(live, path, stateful):
 
 
 def test_zone_drawn_removed_and_drawn_again(live):
-    """One video session. Without a zone: no CLEAR, no alert, nothing drawn, no event; people are still found."""
+    """One video session. Without a zone, people anywhere raise the alert, from the first frame, and no zone is drawn."""
     video, seen = uuid.uuid4().hex, []
     drawn = {"type": "JsonField", "name": "zone_view", "selector": "$steps.viz_zone.image"}
     spec = {**SPEC, "outputs": [*SPEC["outputs"], drawn]}
@@ -126,9 +128,44 @@ def test_zone_drawn_removed_and_drawn_again(live):
         view = cv2.imdecode(np.frombuffer(base64.b64decode(o["zone_view"]["value"]), np.uint8), cv2.IMREAD_COLOR)
         seen.append((o["zone_status"], len(o["people"]["predictions"]), len(o["people_in_zone"]["predictions"]),
                      bool(np.abs(view.astype(int) - sent).mean() > 3)))
-    assert [s[0] for s in seen] == ["ALERT", "NO_ZONE", "CLEAR", "NO_ZONE", "ALERT", "ALERT"]
-    assert all(s[1] == 2 for s in seen) and [s[2] for s in seen[:5]] == [2, 0, 0, 0, 2]
+    assert [s[0] for s in seen] == ["ALERT", "ALERT", "CLEAR", "ALERT", "ALERT", "ALERT"]
+    assert all(s[1] == 2 for s in seen) and [s[2] for s in seen[:5]] == [2, 2, 0, 2, 2]
     assert [s[3] for s in (seen[0], seen[1], seen[3], seen[4])] == [True, False, False, True]
+
+
+def test_without_a_zone_the_first_frame_alerts_and_an_empty_view_is_clear(live):
+    empty = base64.b64encode(cv2.imencode(".jpg", np.full((720, 1280, 3), 96, np.uint8))[1].tobytes()).decode()
+    assert post(live, "/workflows/run_stateful", SPEC, uuid.uuid4().hex, 0, two_people(0), zone=[])["zone_status"] == "ALERT"
+    assert post(live, "/workflows/run_stateful", SPEC, uuid.uuid4().hex, 0, empty, zone=[])["zone_status"] == "CLEAR"
+
+
+def test_a_person_at_the_edges_of_the_picture_alerts_without_a_zone(live):
+    """The feet are often below the picture, so the box ends at its border."""
+    img = cv2.imdecode(np.frombuffer(base64.b64decode(two_people(0)), np.uint8), cv2.IMREAD_COLOR)[80:640, 40:600]
+    for x in (0, 1280 - 560):
+        view = np.full((720, 1280, 3), 96, np.uint8)
+        view[260:720, x:x + 560] = img[:460]
+        value = base64.b64encode(cv2.imencode(".jpg", view)[1].tobytes()).decode()
+        video = uuid.uuid4().hex
+        got = [post(live, "/workflows/run_stateful", SPEC, video, t, value, zone=[]) for t in range(4)]
+        assert [o["zone_status"] for o in got] == ["ALERT"] * 4
+        assert parse_outputs(got[-1], 1, 0.0).summary()["people_in_zone"] == 1
+
+
+def test_a_zone_around_the_body_alerts_when_the_feet_are_below_the_picture(live):
+    """A person at the camera: the box ends at the lower border, outside a zone that is drawn around head and chest."""
+    img = cv2.imdecode(np.frombuffer(base64.b64decode(two_people(0)), np.uint8), cv2.IMREAD_COLOR)[80:640, 40:600]
+    near = np.full((720, 1280, 3), 96, np.uint8)
+    near[260:720, 360:920] = img[:460]
+    far = np.full((720, 1280, 3), 96, np.uint8)
+    far[40:600, 360:920] = img  # the lower end of the box is in the picture and outside the zone: not inside
+    zones = {"around": [[400, 200], [880, 200], [880, 660], [400, 660]], "beside": [[0, 200], [200, 200], [200, 660], [0, 660]]}
+    got = {}
+    for name, view, zone in (("near", near, "around"), ("near beside", near, "beside"), ("far", far, "beside")):
+        value, video = base64.b64encode(cv2.imencode(".jpg", view)[1].tobytes()).decode(), uuid.uuid4().hex
+        got[name] = [post(live, "/workflows/run_stateful", SPEC, video, t, value, zone=zones[zone])["zone_status"]
+                     for t in range(4)][1:]  # the tracker reports a new person from the second frame
+    assert got == {"near": ["ALERT"] * 3, "near beside": ["CLEAR"] * 3, "far": ["CLEAR"] * 3}
 
 
 def test_barcode_boxes_and_reads_stay_aligned(live):

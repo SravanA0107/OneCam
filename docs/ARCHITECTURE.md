@@ -38,7 +38,7 @@ packages, so the model id `models/onecam-v4` needs no API key. This is safe only
 
 ## The Workflow
 
-`workflows/onecam_unified.json`, 53 steps, all native blocks. One RF-DETR pass yields all five classes: `person`, `barcode`,
+`workflows/onecam_unified.json`, 56 steps, all native blocks. One RF-DETR pass yields all five classes: `person`, `barcode`,
 `clean_hand`, `dirty_hand` and `dirt_mark`.
 
 | Roboflow block | Used for |
@@ -66,11 +66,14 @@ photos, and printed barcodes scored mostly below 0.5 in the live session, althou
 | dirt mark elsewhere | slider | 0.5 x slider | it can turn a hand dirty |
 | barcode | 0.05, not tied to the slider | | the decoder checks it |
 
-### Without a zone
+### Who is in the zone
 
-The operator can remove the zone. `configs/zones.yaml` then holds `zones: []`, and the app sends an empty polygon, which the zone
-blocks accept: nobody is inside and nothing is drawn. The Workflow answers NO_ZONE instead of CLEAR, because CLEAR would claim that a
-zone is being watched. The safety event needs ALERT, so it cannot fire. People, barcodes and hands are processed as before.
+A person is in the zone when the bottom centre of the box, normally the feet, is inside. If the box reaches the lower border of the
+picture (y of 700 or more), the feet cannot be seen, and the middle of the box counts as well. Otherwise somebody standing close to
+the camera, inside a zone that ends above the border, would raise no alert.
+
+The operator can remove the zone. `configs/zones.yaml` then holds `zones: []`, and the app sends an empty polygon. `watched_area`
+replaces it with the whole picture, so every person in view raises the alert. No zone is drawn.
 
 After every change of the zone, the app drops the current result, the one second alert hold and the frame that is still being
 processed, so the old zone cannot cause or show an alert any more. The server starts new tracks, because the inputs changed.
@@ -85,7 +88,7 @@ processed, so the old zone cannot cause or show an alert any more. The server st
 | `dirty_hands`, `clean_hands`, `clean_only`, `hands_certain` to `hands_judged` | a dirty box replaces an overlapping clean box, so a hand has one verdict. The dirty score may be as low as 0.6x, but the hand itself, clean or dirty, must reach the operator's confidence |
 | `tracker`, `people_stable` | ByteTrack and stabilisation for people |
 | `hand_tracker`, `hand_class_lock`, `hands_locked`, `hands_stable` | the same for hands, with a class lock against clean/dirty flicker. Only a box at the operator's confidence starts a hand; weaker ones keep it alive, and a hand lost for 5 frames has to start again |
-| `people_now_in_zone`, `zone_check`, `zone_status`, `zone_color` | ALERT while a person's feet are in the polygon, otherwise CLEAR; NO_ZONE if the polygon is empty |
+| `watched_area`, `people_now_in_zone`, `zone_check`, `people_cut_off`, `zone_check_cut_off`, `zone_status`, `zone_color` | ALERT while a person is in the zone, otherwise CLEAR |
 | `dirt_on_dirty_hands`, `dirt_sure`, `dirt_found` | weaker marks count only on a hand already judged dirty; elsewhere a mark needs the full confidence. Only `dirt_sure` can turn a hand dirty |
 | `dirt_tracker`, `dirt` | ByteTrack and stabilisation for dirt marks |
 | `barcode_padding`, `barcode_crops`, `decoder` | pad, crop and decode each barcode |

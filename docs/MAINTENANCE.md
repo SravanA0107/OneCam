@@ -9,7 +9,7 @@ package versions and the settings.
 | File | Content | Notes |
 |---|---|---|
 | `configs/app.yaml` | camera, start confidence, model, timeouts | read at start |
-| `configs/zones.yaml` | safety zone; `zones: []` means none | written by **Save zone** and **Remove zone**. Without this file, the built-in default zone is used. Tracked by Git, so it shows as changed on every workstation |
+| `configs/zones.yaml` | safety zone; `zones: []` means none, the whole picture is watched | written by **Save zone** and **Remove zone**. Without this file, the built-in default zone is used. Tracked by Git, so it shows as changed on every workstation |
 | `workflows/onecam_unified.json` | the Workflow and all thresholds | read at start, sent with every request |
 | `models/<name>/` | model packages | `weights.pth` in Git LFS |
 | `requirements*.txt`, `deploy/edge/requirements.txt` | exact package versions | |
@@ -81,7 +81,7 @@ The file in the repository is what runs. Roboflow is only the editor.
 1. For the visual editor, put `ROBOFLOW_API_KEY` and `ROBOFLOW_WORKSPACE` in `.env`, save the current file on Roboflow with
    `.venv\Scripts\python.exe deploy\sync_workflow.py --id <workflow document id>`, edit it there, and copy its JSON definition back into
    `workflows/onecam_unified.json`. Small changes can be made in the file directly.
-2. Keep the inputs and outputs. The app reads `annotated`, `people`, `people_in_zone`, `zone_status`, `barcode_boxes`,
+2. Keep the inputs and outputs. The app reads `annotated`, `people`, `people_in_zone`, `cut_off_people_in_zone`, `zone_status`, `barcode_boxes`,
    `barcode_reads`, `frame_reads`, `hands`, `dirt_marks` and `dirt_sure`.
 3. Run the Workflow tests and the evaluations above.
 

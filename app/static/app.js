@@ -59,14 +59,14 @@ function render() {
   else if (inf.status === "STARTING") notice = inf.error ? "INFERENCE SERVER FAILED \u2014 RETRYING" : "STARTING INFERENCE \u2014 UP TO A MINUTE";
   else if (inf.status === "OFFLINE") notice = "INFERENCE OFFLINE \u2014 RAW FEED";
   else if (!s.live) notice = "WAITING FOR INFERENCE";
-  else if (!s.zone) notice = "NO SAFETY ZONE \u2014 NO ALERTS";
   $("notice").textContent = notice;
   $("notice").classList.toggle("hidden", !notice || editing);
 
-  const alert = s.live && s.zone && s.zone_status === "ALERT";
+  const alert = s.live && s.zone_status === "ALERT";
   $("alert").classList.toggle("hidden", !alert || editing);
-  $("alertSub").textContent = !alert ? "" : s.people_in_zone ? `${s.people_in_zone} ${s.people_in_zone === 1 ? "person" : "people"} in ${s.zone.name}` : s.zone.name;
-  $("peopleText").textContent = s.live ? `People ${s.people}  \u00b7  ${s.zone ? "In zone " + s.people_in_zone : "No zone"}` : "";
+  const place = s.zone ? "in " + s.zone.name : "in view";
+  $("alertSub").textContent = !alert ? "" : s.people_in_zone ? `${s.people_in_zone} ${s.people_in_zone === 1 ? "person" : "people"} ${place}` : s.zone ? s.zone.name : "";
+  $("peopleText").textContent = s.live ? `People ${s.people}  \u00b7  ${s.zone ? "In zone " + s.people_in_zone : "Watching the whole picture"}` : "";
 
   const chip = $("handChip");
   if (s.live && s.hand_status !== "NONE") {
@@ -157,7 +157,7 @@ $("saveBtn").onclick = async () => {
   catch (e) { $("editHint").textContent = e.message; }
 };
 $("removeBtn").onclick = async () => {
-  if (!confirm("Remove the safety zone? There will be no safety alerts until a zone is drawn again.")) return;
+  if (!confirm("Remove the safety zone? Then every person in the picture raises an alert.")) return;
   try { await post({ action: "remove_zone" }); } catch (e) { alert("The zone was not removed: " + e.message); }
 };
 document.addEventListener("keydown", (e) => { if (editing && e.key === "Escape") setEditing(false); });

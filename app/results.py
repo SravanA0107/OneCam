@@ -59,7 +59,7 @@ class Result:
     received_ts: float
     captured_ts: float | None = None  # when the camera delivered the frame; set by the worker
     annotated_jpeg: bytes | None = None
-    zone_status: str = "UNKNOWN"  # ALERT, CLEAR, NO_ZONE; UNKNOWN when the Workflow did not say
+    zone_status: str = "UNKNOWN"  # ALERT, CLEAR; UNKNOWN when the Workflow did not say
     people: list[dict] = field(default_factory=list)
     people_in_zone: list[dict] = field(default_factory=list)
     barcodes: list[dict] = field(default_factory=list)
@@ -126,10 +126,12 @@ def parse_outputs(outputs: Any, seq: int, received_ts: float) -> Result:
         outputs = {}
     people = predictions(outputs.get("people"))
     in_zone = predictions(outputs.get("people_in_zone"))
+    feet = {p.get("tracker_id") for p in in_zone}  # a person can be found by the feet and by the middle of the body
+    in_zone += [p for p in predictions(outputs.get("cut_off_people_in_zone")) if p.get("tracker_id") not in feet]
     status = outputs.get("zone_status")
     if isinstance(status, list):
         status = status[0] if status else None
-    if status not in ("ALERT", "CLEAR", "NO_ZONE"):
+    if status not in ("ALERT", "CLEAR"):
         status = ("ALERT" if in_zone else "CLEAR") if "people_in_zone" in outputs else "UNKNOWN"
     barcodes = []
     if "barcode_boxes" in outputs:

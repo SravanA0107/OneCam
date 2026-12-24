@@ -780,6 +780,73 @@
    "bbox_smoothing_coefficient": 0.8
   },
   {
+   "type": "roboflow_core/expression@v1",
+   "name": "watched_area",
+   "data": {
+    "zone": "$inputs.zone",
+    "drawn": "$inputs.zone"
+   },
+   "data_operations": {
+    "zone": [
+     {
+      "type": "SequenceLength"
+     }
+    ]
+   },
+   "switch": {
+    "type": "CasesDefinition",
+    "cases": [
+     {
+      "type": "CaseDefinition",
+      "condition": {
+       "type": "StatementGroup",
+       "statements": [
+        {
+         "type": "BinaryStatement",
+         "left_operand": {
+          "type": "DynamicOperand",
+          "operand_name": "zone"
+         },
+         "comparator": {
+          "type": "(Number) =="
+         },
+         "right_operand": {
+          "type": "StaticOperand",
+          "value": 0
+         }
+        }
+       ]
+      },
+      "result": {
+       "type": "StaticCaseResult",
+       "value": [
+        [
+         0,
+         0
+        ],
+        [
+         1280,
+         0
+        ],
+        [
+         1280,
+         720
+        ],
+        [
+         0,
+         720
+        ]
+       ]
+      }
+     }
+    ],
+    "default": {
+     "type": "DynamicCaseResult",
+     "parameter_name": "drawn"
+    }
+   }
+  },
+  {
    "type": "roboflow_core/detections_filter@v1",
    "name": "people_now_in_zone",
    "predictions": "$steps.people.predictions",
@@ -866,7 +933,7 @@
    ],
    "operations_parameters": {
     "operator_confidence": "$inputs.confidence",
-    "zone": "$inputs.zone"
+    "zone": "$steps.watched_area.output"
    }
   },
   {
@@ -874,8 +941,51 @@
    "name": "zone_check",
    "image": "$inputs.image",
    "detections": "$steps.people_stable.tracked_detections",
-   "zone": "$inputs.zone",
+   "zone": "$steps.watched_area.output",
    "triggering_anchor": "BOTTOM_CENTER"
+  },
+  {
+   "type": "roboflow_core/detections_filter@v1",
+   "name": "people_cut_off",
+   "predictions": "$steps.people_stable.tracked_detections",
+   "operations": [
+    {
+     "type": "DetectionsFilter",
+     "filter_operation": {
+      "type": "StatementGroup",
+      "statements": [
+       {
+        "type": "BinaryStatement",
+        "left_operand": {
+         "type": "DynamicOperand",
+         "operations": [
+          {
+           "type": "ExtractDetectionProperty",
+           "property_name": "y_max"
+          }
+         ]
+        },
+        "comparator": {
+         "type": "(Number) >="
+        },
+        "right_operand": {
+         "type": "StaticOperand",
+         "value": 700
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "operations_parameters": {}
+  },
+  {
+   "type": "roboflow_core/time_in_zone@v3",
+   "name": "zone_check_cut_off",
+   "image": "$inputs.image",
+   "detections": "$steps.people_cut_off.predictions",
+   "zone": "$steps.watched_area.output",
+   "triggering_anchor": "CENTER"
   },
   {
    "type": "roboflow_core/expression@v1",
@@ -883,7 +993,7 @@
    "data": {
     "n": "$steps.zone_check.timed_detections",
     "now": "$steps.people_now_in_zone.predictions",
-    "zone": "$inputs.zone"
+    "cut": "$steps.zone_check_cut_off.timed_detections"
    },
    "data_operations": {
     "n": [
@@ -896,7 +1006,7 @@
       "type": "SequenceLength"
      }
     ],
-    "zone": [
+    "cut": [
      {
       "type": "SequenceLength"
      }
@@ -905,32 +1015,6 @@
    "switch": {
     "type": "CasesDefinition",
     "cases": [
-     {
-      "type": "CaseDefinition",
-      "condition": {
-       "type": "StatementGroup",
-       "statements": [
-        {
-         "type": "BinaryStatement",
-         "left_operand": {
-          "type": "DynamicOperand",
-          "operand_name": "zone"
-         },
-         "comparator": {
-          "type": "(Number) =="
-         },
-         "right_operand": {
-          "type": "StaticOperand",
-          "value": 0
-         }
-        }
-       ]
-      },
-      "result": {
-       "type": "StaticCaseResult",
-       "value": "NO_ZONE"
-      }
-     },
      {
       "type": "CaseDefinition",
       "condition": {
@@ -955,6 +1039,20 @@
          "left_operand": {
           "type": "DynamicOperand",
           "operand_name": "now"
+         },
+         "comparator": {
+          "type": "(Number) >"
+         },
+         "right_operand": {
+          "type": "StaticOperand",
+          "value": 0
+         }
+        },
+        {
+         "type": "BinaryStatement",
+         "left_operand": {
+          "type": "DynamicOperand",
+          "operand_name": "cut"
          },
          "comparator": {
           "type": "(Number) >"
@@ -984,7 +1082,8 @@
    "name": "zone_color",
    "data": {
     "n": "$steps.zone_check.timed_detections",
-    "now": "$steps.people_now_in_zone.predictions"
+    "now": "$steps.people_now_in_zone.predictions",
+    "cut": "$steps.zone_check_cut_off.timed_detections"
    },
    "data_operations": {
     "n": [
@@ -993,6 +1092,11 @@
      }
     ],
     "now": [
+     {
+      "type": "SequenceLength"
+     }
+    ],
+    "cut": [
      {
       "type": "SequenceLength"
      }
@@ -1025,6 +1129,20 @@
          "left_operand": {
           "type": "DynamicOperand",
           "operand_name": "now"
+         },
+         "comparator": {
+          "type": "(Number) >"
+         },
+         "right_operand": {
+          "type": "StaticOperand",
+          "value": 0
+         }
+        },
+        {
+         "type": "BinaryStatement",
+         "left_operand": {
+          "type": "DynamicOperand",
+          "operand_name": "cut"
          },
          "comparator": {
           "type": "(Number) >"
@@ -1336,6 +1454,11 @@
    "type": "JsonField",
    "name": "people_in_zone",
    "selector": "$steps.zone_check.timed_detections"
+  },
+  {
+   "type": "JsonField",
+   "name": "cut_off_people_in_zone",
+   "selector": "$steps.zone_check_cut_off.timed_detections"
   },
   {
    "type": "JsonField",

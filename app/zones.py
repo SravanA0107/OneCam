@@ -1,4 +1,5 @@
-"""The safety zone, persisted in configs/zones.yaml. `zones: []` in the file means that the operator removed it."""
+"""The safety zone, persisted in configs/zones.yaml. `zones: []` in the file means that the operator removed
+it; the whole picture is watched then."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -41,7 +42,8 @@ def safety_zone(data: dict) -> dict | None:
 
 def save_zones(path: Path, data: dict) -> None:
     header = ("# Safety zone polygon in pixel coordinates of the 1280x720 camera frame.\n"
-              "# Edit on the page (\"Edit zone\", \"Remove zone\") or by hand. \"zones: []\" means no zone and no alerts.\n")
+              "# Edit on the page (\"Edit zone\", \"Remove zone\") or by hand.\n"
+              "# \"zones: []\" means no zone: the whole picture is watched.\n")
     body = {"frame_size": list(data["frame_size"]),
             "zones": [{"name": z["name"], "label": z.get("label", z["name"]),
                        "points": [list(p) for p in z["points"]]} for z in data["zones"]]}

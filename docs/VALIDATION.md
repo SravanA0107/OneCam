@@ -14,7 +14,7 @@ The customer and the engineer agree on them before the test.
 |---|---|---|---|
 | 1 | Zone alert | 20 entries from all sides, by at least 3 people, with their usual clothing; stand 2 s each | 20 alerts, none before the feet reach the zone |
 | 2 | Zone clear | leave the zone after each entry; then 10 min of normal work beside it | clears within 2 s; no false alert |
-| 3 | No zone | press Remove zone while a person stands in the zone; restart OneCam; draw the zone again | the alert ends at once, NO SAFETY ZONE is shown before and after the restart, the alert returns with the new zone |
+| 3 | No zone | press Remove zone, enter the picture away from the old zone, restart OneCam, enter again; then draw a zone | alert anywhere in the picture before and after the restart; then only in the new zone |
 | 4 | Barcodes | 20 different production labels, 3 s each at the working distance | at least 19 correct, **0 wrong** |
 | 5 | Barcode refusal | 5 damaged, covered or too distant labels | no value, or UNREADABLE |
 | 6 | Hands | 20 clean and 20 clearly dirty hands of different people, 3 s each | record both rates. Used as a hint only, see the limitations |

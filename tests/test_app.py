@@ -213,15 +213,21 @@ def test_removing_the_zone_ends_the_alert_at_once(tmp_path):
     assert s["zone"] is None and s["live"] is False and s["zone_status"] == "UNKNOWN"
     assert oc.display_frame()[0].startswith("r")  # not the picture with the old zone
 
-    client.outputs = {**FULL_OUTPUT, "zone_status": "NO_ZONE", "people_in_zone": {"predictions": []}}
+    client.outputs = {**FULL_OUTPUT, "zone_status": "CLEAR", "people_in_zone": {"predictions": []}}
     oc.frames.put(IMG)
     oc.worker.step(wait=0.01)
     s = oc.state()
-    assert sent[1] == [] and s["live"] is True and s["zone_status"] == "NO_ZONE"
+    assert sent[1] == [] and s["live"] is True and s["zone_status"] == "CLEAR"  # the new judgement, no alert hold
     assert s["people"] == 1 and s["people_in_zone"] == 0  # everything else goes on
 
 
 # ---- parsing ----------------------------------------------------------------------
+def test_a_person_found_by_feet_and_body_counts_once():
+    a, b = ({"x": 1, "y": 1, "width": 1, "height": 1, "class": "person", "tracker_id": i} for i in (3, 4))
+    out = {"zone_status": "ALERT", "people_in_zone": {"predictions": [a]}, "cut_off_people_in_zone": {"predictions": [a, b]}}
+    assert parse_outputs(out, 1, 0.0).summary()["people_in_zone"] == 2
+
+
 def test_full_output_parsing():
     r = parse_outputs([FULL_OUTPUT], 1, 0.0)
     s = r.summary()

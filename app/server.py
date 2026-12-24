@@ -79,7 +79,7 @@ class OneCam:
 
     # -- zone ----------------------------------------------------------------------
     def zone_points(self) -> list[list[int]]:
-        """The polygon; empty when there is no zone."""
+        """The polygon; empty when there is no zone and the whole picture is watched."""
         return (self.zone() or {"points": []})["points"]
 
     def zone(self) -> dict | None:
@@ -94,7 +94,7 @@ class OneCam:
         return pts
 
     def remove_zone(self, persist: bool = True) -> None:
-        """No zone at all, so no alerts, until one is drawn again."""
+        """No zone: the Workflow then watches the whole picture, until one is drawn again."""
         with self._zone_lock:
             self._store_zones([], persist)
 
@@ -222,7 +222,7 @@ class OneCam:
                 "models": model_ids(self.client.spec, getattr(self.client, "extra_inputs", None)),
             },
             "live": res is not None,
-            "zone": zone,  # None: no zone
+            "zone": zone,  # None: no zone, the whole picture is watched
             "result_age_ms": None if res is None else round((time.monotonic() - res.captured_ts) * 1000, 1),
         }
         summary = res.summary() if res else {
