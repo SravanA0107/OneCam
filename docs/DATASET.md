@@ -16,6 +16,11 @@ annotation records, photo credits, dataset manifests, preparation scripts, and t
 | [VisA](https://github.com/amazon-science/spot-diff) (Zou et al., ECCV 2022), without the PCB categories | backgrounds for synthetic barcodes | CC BY 4.0 |
 | RF-DETR Medium COCO checkpoint (Roboflow) | starting point for training; person labels. `models/onecam-v4` is this model, fine-tuned on the dataset below | [Apache 2.0](../models/onecam-v4/LICENSE) |
 
+The Universe licences are the ones shown on the project pages (checked on 23 December 2026). Where the uploaders got their images was
+not verified. The images of multiple-hands look like [HaGRID](https://github.com/hukenovs/hagrid) (Kapitanov et al.), which is
+published under its own variant of CC BY-SA 4.0. If so, that licence applies to about 810 of the 4,487 images, and HaGRID is to be
+credited. None of these images is in this repository; the crops are named `hagrid__` in `annotations/`.
+
 Packages are installed, not redistributed, under their own licences: mainly Apache 2.0 (Roboflow Inference, OpenCV, requests), MIT
 (FastAPI, supervision) and BSD (uvicorn, PyTorch, NumPy).
 

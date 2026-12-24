@@ -17,7 +17,8 @@ RF-DETR Medium that detects `person`, `barcode`, `clean_hand`, `dirty_hand` and 
 
 **Licence:** Apache 2.0, see [LICENSE](LICENSE). Anyone who passes the weights on must keep that licence. The weights contain no
 images. The training photos have CC BY, CC BY-SA, CC0 or public-domain terms, none of them non-commercial or no-derivatives, and are
-credited in [`photo_credits.csv`](../../assets/photo_credits.csv). Whether share-alike terms of training photos reach a trained model
+credited in [`photo_credits.csv`](../../assets/photo_credits.csv) and [DATASET](../../docs/DATASET.md#sources-and-licences), which
+also names a source whose origin is not certain. Whether share-alike terms of training photos reach a trained model
 is legally unsettled.
 
 **Accuracy** on held-out images, AP50: people 0.91 to 0.99, clean hands 0.85 to 0.93 (0.20 for the few clean

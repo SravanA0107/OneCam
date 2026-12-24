@@ -109,6 +109,7 @@ Set `camera.index` in `configs/app.yaml` (0 for a single camera, usually 1 for a
 
 ## Licence
 
-This repository is shared privately for evaluation and carries no open-source licence. Third-party images, annotations, models and
-packages keep their own terms, listed in [Dataset, licences and training](docs/DATASET.md#sources-and-licences). The model in
-`models/onecam-v4` is under Apache 2.0.
+Copyright 2026 Sravan Kumar Ananthaneni. The repository is public for evaluation: you may clone it and run it for that purpose. It
+carries no open-source licence, so ask before any other use. The model in `models/onecam-v4` is under
+[Apache 2.0](models/onecam-v4/LICENSE). Third-party images, annotations and packages keep their own terms, listed in
+[Dataset, licences and training](docs/DATASET.md#sources-and-licences).
